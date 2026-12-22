@@ -1,97 +1,74 @@
-# Application A QA Report
+# Email migration QA report
 
-## 1. Application architecture
+## Summary
 
-- Frontend: React 18, Vite 6, React Router.
-- Backend: Node.js 20+, Express 4, ES modules.
-- Database: SQLite with Prisma 6.2.
-- Integrations: Twilio WhatsApp and SkipCash Sandbox.
-- WhatsApp uses the Twilio Node.js SDK; automated tests mock Twilio API calls. SkipCash remains configured separately.
+The active WhatsApp provider code and Twilio dependency were removed and replaced with a backend-only Nodemailer SMTP integration. Historical WhatsApp data was retained in legacy database tables. **No real email was sent and no live SMTP connection was attempted. This change is not production-ready until SMTP settings, administrator access, and unsubscribe settings are deliberately configured and a controlled live send is verified.**
 
-## 2. Requirement traceability and test results
+## Test results
 
-| Area | Implementation | Automated result |
-|---|---|---|
-| Metadata audit | POST /api/audits, Cheerio extraction | PASS |
-| Audit history/detail | GET /api/audits and /api/audits/:id | PASS runtime probe |
-| Lead/consent | POST /api/leads, consent timestamp | PASS |
-| Lead detail | GET /api/leads/:id | PASS |
-| Twilio WhatsApp send and templates | POST /api/whatsapp/send | PASS mocked API and consent tests |
-| Twilio signed inbound/status webhooks | POST /api/whatsapp/webhook and /api/whatsapp/status | PASS signature, opt-out, status and idempotency tests |
-| WhatsApp history | GET /api/whatsapp/messages | PASS; protected by admin token |
-| Extended Audit orders | POST/GET /api/orders | PASS |
-| Fixed price | Server-side EXTENDED_AUDIT_PRICE | PASS |
-| SkipCash simulation | Initiate and state transition endpoints | PASS |
-| SkipCash live adapter | Signed create/retrieve and webhook code | BLOCKED without credentials |
-| Activity | GET /api/activity | PASS runtime probe |
-| Marketing drafts | Editable LinkedIn and WhatsApp drafts | PASS source review |
-| CI | Backend tests and frontend build workflow | PASS configuration; remote execution not available |
+| Test case | Expected result | Actual result | Status |
+|---|---|---|---|
+| SMTP configuration validation | Missing or invalid settings fail safely | Unit tests confirm required fields, port, secure flag, and sanitized configuration | PASS |
+| Secret exposure | API/settings and errors never return SMTP passwords or unsubscribe secret | Masked configuration and sanitized SMTP failures tested | PASS |
+| SMTP connection test | Backend authenticates without sending a message | Mocked Nodemailer `verify()` succeeds; live SMTP not contacted | PASS (mocked) |
+| Valid message submission | Persist message ID and distinguish SMTP acceptance from delivery | Mocked SMTP acceptance persisted as `SENT` with message ID; API says delivery is unconfirmed | PASS (mocked) |
+| Invalid recipient/payload | Reject before SMTP send | Invalid request rejected; transport not called | PASS |
+| SMTP send failure | Store `FAILED`, sanitize provider error | Failure state and safe error text tested | PASS (mocked) |
+| Lead consent | Require matching email and current explicit opt-in | Missing consent and mismatched recipient rejected; send not called | PASS |
+| Opt-in authorization | Do not let an unauthenticated caller assert consent | Lead creation with opt-in requires email administrator authorization | PASS |
+| Known-lead opt-out | Prevent manual send from bypassing opt-out | Case-insensitive known-recipient lookup rejects opted-out lead | PASS |
+| Template rendering | Allowlisted templates escape HTML and include unsubscribe | Escaping and signed unsubscribe link tested | PASS |
+| Unsubscribe request | Reject invalid signature; record opt-out idempotently | Invalid token rejected; valid repeated request remains safe | PASS |
+| Message history/details | Persist and retrieve send attempts | API behavior tested with database fakes; real database starts with 0 email messages | PASS (API tests) |
+| Migration/data retention | Preserve leads, communication records and consent; no FK errors | Migration applied; retained 6 leads, 16 historic messages, 6 consent snapshots; 0 foreign-key violations | PASS |
+| Prisma schema/migration | Valid schema, no drift, all migrations applied | `prisma validate`, migration status, and schema diff passed | PASS |
+| HTTP runtime smoke | Health, audit list, authorized email settings/leads/history respond; admin API requires auth | Health 200, settings/leads/history 200 with a temporary test token, audit list 200, unauthenticated settings 401 | PASS |
+| Frontend production build | Email settings, composer and history UI compile | `npm run build` succeeded | PASS |
+| Production dependency audit | No known vulnerable runtime dependencies | `npm audit --omit=dev` reports 11 advisories (4 moderate, 7 high) in existing Express/body-parser/qs/path-to-regexp/Cheerio dependency tree | FAIL |
+| Real SMTP credentials/connectivity | Configured mailbox accepts authentication | The API reports required SMTP settings as configured, but no SMTP connection test was run | NOT TESTED |
+| Real email delivery | Controlled recipient receives the message | No live email was sent; SMTP acceptance is not inbox delivery | NOT TESTED |
+| Production readiness | Live SMTP, unsubscribe, operational auth, and deployment checks pass | Runtime settings reported unsubscribe configuration incomplete; no live send or deployment review | BLOCKED |
 
-## 3. Bugs identified and fixed
+## Bugs fixed / implementation changes
 
-- **Local CORS mismatch:** agent-browser testing from http://127.0.0.1:5173 was blocked because the backend accepted only http://localhost:5173. The backend now allows both local frontend origins.
+- Removed the active Twilio WhatsApp routes, service, Twilio SDK, tests, and setup guide.
+- Replaced lead contact consent with separate email opt-in, timestamp, and opt-out fields; existing WhatsApp consent is not treated as email consent.
+- Added authenticated/rate-limited SMTP settings, connection test, manual send, consent-checked lead templates, history/detail, and signed unsubscribe endpoints.
+- Added authenticated existing-lead email/consent updates and prevented direct manual sends from bypassing a known lead's opt-out.
+- Added validation, safe configuration/error responses, HTML escaping, SMTP acceptance tracking, and failure persistence.
+- Masked lead email addresses in unauthenticated lead/audit responses; full lead email addresses are available only from the authenticated email-management endpoint.
+- Removed seeded simulated message success. Updated the seed lead to use a fictional email and isolated test consent.
+- Preserved legacy provider messages, webhook/status events, and consent records in renamed archive tables without rewriting applied migration files.
 
-- **Seed safety:** the seed deleted all application records before reseeding. It now performs idempotent find/create/update operations and preserves unrelated records.
-- **Seed failure:** the revised seed initially contained a syntax defect and was not repeat-safe. It was corrected and executed twice successfully.
-- **Seed transaction timeout:** the seed no longer uses an interactive transaction with avoidable 5-second timeout risk.
-- **Live WhatsApp recipient:** invalid configured recipients could reach the provider path. Live mode now rejects invalid recipient values before an HTTP call.
-- **Lead detail API:** a lead detail route was absent. GET /api/leads/:id was added and masks the displayed phone number.
-- **Activity status:** payment activity reported PENDING and SIMULATED even for later statuses or LIVE mode. Activity now uses the persisted payment status and execution mode.
-- **Hard-coded frontend price:** AuditDetail displayed QAR 10.00 regardless of environment configuration. It now reads the backend health configuration.
-- **Local secret exposure:** a previously pasted WhatsApp access token remained in backend/.env. It was removed, and mock mode was restored.
-- **WhatsApp status race:** a status webhook may arrive before the send response is persisted. Early events are retained and reconciled after the provider message ID is stored.
-- **Consent display and management:** the Leads page exposes Twilio connection readiness, approved Content templates, manual consented sending, inbound messages, and delivery status without displaying provider credentials.
+## Commands and checks executed
 
-## 4. Automated test results
+- `npm uninstall twilio`
+- `npx prisma generate`
+- `npx prisma migrate deploy`
+- `npx prisma validate`
+- `npx prisma migrate status`
+- `npx prisma migrate diff --from-schema-datasource prisma\schema.prisma --to-schema-datamodel prisma\schema.prisma --script`
+- `npm test` — 6 test files passed; 40 tests passed.
+- `npm run build`
+- `npm audit --omit=dev` — 11 production-dependency advisories found; not force-upgraded in this scoped change
+- `node --check` on the changed backend JavaScript files
+- HTTP smoke probes against localhost for health, email settings/leads/history, audits, and unauthorized access
+- SQLite row-count and `PRAGMA foreign_key_check` verification
 
-- 6 test files passed.
-- 46 tests passed.
-- Frontend Vite production build passed.
-- Prisma schema validation passed.
-- 10 Prisma migrations applied; database reports up to date.
-- Generated Prisma client queried the new WhatsApp tables successfully.
+No commands sent an email or contacted the SMTP provider. The manual email tester requires an explicit recipient argument and is not part of automated tests.
 
-## 5. Runtime API probes
+## Remaining configuration
 
-Passed against http://localhost:5001:
+1. Configure `EMAIL_ADMIN_TOKEN` and `EMAIL_UNSUBSCRIBE_SECRET` with distinct random secrets of at least 32 characters.
+2. Set `BACKEND_URL` to the public HTTPS backend origin for working unsubscribe links.
+3. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and optionally `SMTP_FROM_EMAIL`/`SMTP_FROM_NAME`. The backend still accepts legacy `SMTP_PASS` as a compatibility fallback.
+4. Configure the approved sender/domain and SPF, DKIM, and DMARC records with the mail provider.
+5. Confirm the application is behind a real user-authentication/authorization layer before exposing administrative APIs publicly.
+6. Rotate the SMTP credential previously shared in conversation before any production use.
+7. Review and patch the 11 runtime dependency advisories in a separate, compatibility-tested dependency update; `npm audit fix --force` was not run because it proposes out-of-range/breaking package changes.
+8. Run the SMTP connection check, send only to an authorized controlled test recipient, and confirm inbox receipt separately.
+9. The real `backend/.env` was not edited. Remove retired `TWILIO_*`, `META_WHATSAPP_*`, and `WHATSAPP_*` values from that local file manually when appropriate; the updated application no longer reads them.
 
-- GET /api/health
-- GET /api/audits
-- GET /api/leads
-- GET /api/orders
-- GET /api/activity
+## Final status
 
-## 6. Security test results
-
-- PASS: private and loopback IP rejection.
-- PASS: localhost, .local and unsupported protocols rejected.
-- PASS: private redirect destination rejected.
-- PASS: metadata fields show null/Missing without invented values.
-- PASS: WhatsApp sending blocked by backend consent enforcement; outbound messaging is blocked for leads without active explicit consent.
-- PASS: Twilio webhook signatures are checked with the official request validator; duplicate inbound and status events are idempotent.
-- PASS: inbound STOP/UNSUBSCRIBE events persist opt-out timestamps and block later sends.
-- PASS: statuses can arrive before provider-ID persistence and are reconciled without losing the event.
-- PASS: fixed backend price ignores client-supplied order price/currency.
-- PASS: webhook signatures and duplicate state transitions are tested.
-- PASS: secret scan found no provider credential in source or frontend; `.env` is ignored.
-- BLOCKED: genuine SSRF testing against a controlled external fixture was not needed for source-safe local cases, but no external public audit fixture was supplied.
-
-## 7. External integration status
-
-- WhatsApp: unit/workflow behavior is tested with mocked Twilio responses. Live template listing returned Twilio error 20003/401 because Content API is unavailable on the trial account. No real message was sent; live delivery, inbound callback, and status confirmation remain unverified.
-- SkipCash: mock payment state transitions and signature/webhook fixtures are testable. Genuine Sandbox transactions are BLOCKED without organizer merchant credentials.
-- No real payment or real WhatsApp message was made.
-
-## 8. Remaining known limitations
-
-- Live provider delivery cannot be verified.
-- Live message delivery and webhook behavior have not been verified; local tests do not establish live delivery.
-- Database persistence tests use the existing Vitest fakes plus a real SQLite runtime seed; not an isolated test database in every suite.
-- Remote GitHub Actions execution was not observed; CI configuration is present and local commands pass.
-- Desktop/mobile browser automation was not run; responsive layout uses existing CSS and should be reviewed manually.
-
-## 9. Final readiness
-
-**NOT PRODUCTION READY**
-
-Local implementation checks pass, and the Twilio account API authenticated, but template listing is unavailable on the trial account. Actual message delivery, inbound webhook reception, and status confirmation remain unverified. Do not treat provider acceptance or mocked responses as delivery. See [WHATSAPP_TWILIO_SETUP.md](../WHATSAPP_TWILIO_SETUP.md) for configuration and test requirements.
+**NOT PRODUCTION READY.** Local implementation, mocked backend tests, migration preservation, schema validation, and frontend build passed. Live SMTP authentication/delivery remain unverified, and unsubscribe configuration is required before consent-based lead templates can be sent. SMTP acceptance must never be presented as confirmed delivery.

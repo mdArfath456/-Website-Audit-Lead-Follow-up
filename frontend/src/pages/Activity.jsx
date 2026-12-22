@@ -9,7 +9,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 const description = (item) => {
   if (item.type === 'Audit') return 'Website metadata audit';
   if (item.type === 'Lead created') return 'New lead added';
-  if (item.type === 'WhatsApp attempt') return 'WhatsApp template attempt';
+  if (item.type === 'Email message') return 'SMTP message submission';
   if (item.type === 'Order created') return 'Extended Website Audit order created';
   if (item.type === 'Payment initialized') return `Payment initialized (${item.mode || 'provider'})`;
   if (item.type === 'Payment status updated') return 'Payment state verified or simulated';

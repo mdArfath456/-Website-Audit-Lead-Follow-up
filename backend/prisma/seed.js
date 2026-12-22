@@ -14,8 +14,9 @@ async function createOrUpdateLead(auditId) {
     auditId,
     name: 'Fictional Opted-In Lead',
     phoneNumber: '+10000000000',
-    whatsappOptIn: true,
-    consentTimestamp: new Date(),
+    email: 'fictional-lead@example.test',
+    emailOptIn: true,
+    emailConsentTimestamp: new Date(),
   };
   if (existing) return db.lead.update({ where: { id: existing.id }, data });
   return db.lead.create({ data });
@@ -56,22 +57,6 @@ async function createOrUpdateLead(auditId) {
         auditId: completed.id,
         name: 'Fictional No-Consent Lead',
         phoneNumber: '+10000000001',
-        whatsappOptIn: false,
-      },
-    });
-  }
-
-  const mockMessage = await db.message.findFirst({ where: { providerMessageId: 'mock-seed' } });
-  if (!mockMessage) {
-    await db.message.create({
-      data: {
-        leadId: optedInLead.id,
-        auditId: completed.id,
-        recipient: optedInLead.phoneNumber,
-        messageTemplate: 'hello_world',
-        messageStatus: 'ACCEPTED',
-        executionMode: 'MOCK',
-        providerMessageId: 'mock-seed',
       },
     });
   }

@@ -3,16 +3,16 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../services/api.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
-import { ArrowLeft, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Mail, ShoppingBag } from 'lucide-react';
 
 const FIELDS = { finalUrl: 'Final URL', httpStatus: 'HTTP status', pageTitle: 'Page title', metaDescription: 'Meta description', canonicalUrl: 'Canonical URL', firstH1: 'First H1', ogTitle: 'OG title', ogDescription: 'OG description' };
 
 export default function AuditDetail() {
   const { id } = useParams();
+  const adminToken = sessionStorage.getItem('emailAdminToken') || '';
   const [audit, setAudit] = useState(null);
-  const [mode, setMode] = useState('');
   const [service, setService] = useState({ name: 'Extended Website Audit', amount: 1000, currency: 'QAR' });
-  const [form, setForm] = useState({ name: '', phoneNumber: '', whatsappOptIn: false });
+  const [form, setForm] = useState({ name: '', email: '', phoneNumber: '', emailOptIn: false });
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +20,6 @@ export default function AuditDetail() {
   useEffect(() => {
     load().catch((e) => setNotice(e.message));
     api('/health').then((h) => {
-      setMode(h.whatsappMode);
       if (h.extendedAudit) setService(h.extendedAudit);
     }).catch(() => {});
   }, [load]);
@@ -59,23 +58,24 @@ export default function AuditDetail() {
         <h2>Add a lead</h2>
         <p>Use fictional contact information for assessment testing.</p>
         <input required placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input required placeholder="+10000000000" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
-        <label className="consent-label"><input type="checkbox" checked={form.whatsappOptIn} onChange={(e) => setForm({ ...form, whatsappOptIn: e.target.checked })} /> Agrees to receive WhatsApp messages</label>
-        <button disabled={busy}>{busy ? 'Saving…' : 'Save lead'}</button>
+        <input type="email" placeholder="Email address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <input placeholder="Phone number (optional)" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
+        <label className="consent-label"><input type="checkbox" checked={form.emailOptIn} onChange={(e) => setForm({ ...form, emailOptIn: e.target.checked })} /> Explicitly consents to email follow-ups</label>
+        {!adminToken && <p className="form-hint">Lead management controls are unavailable in this browser session.</p>}
+        <button disabled={busy || !adminToken}>{busy ? 'Saving…' : 'Save lead'}</button>
       </form>
       <div className="card">
-        <h2>WhatsApp <span className="badge">{mode}</span></h2>
+        <h2><Mail size={18} /> Email follow-up</h2>
         <ErrorMessage>{notice}</ErrorMessage>
         <button className="button-link" disabled={busy || !audit.leads.length} onClick={() => run(() => api('/orders', { auditId: Number(id), leadId: audit.leads[0]?.id }), () => 'Order created. Open Orders to continue.')}>
           <ShoppingBag size={15} /> Create {service.name} order · {(service.amount / 100).toFixed(2)} {service.currency}
         </button>
         {audit.leads.map((lead) => (
           <p key={lead.id}>
-            {lead.name} {lead.whatsappOptIn ? '' : '(no consent) '}
-            <button className="button-small" disabled={busy || !lead.whatsappOptIn} onClick={() => run(() => api(`/whatsapp/lead/${lead.id}/notify`, {}), (m) => `${m.executionMode}: ${m.messageStatus} (provider acceptance is not delivery)`)}>Send lead notification</button>
+            {lead.name} · {lead.email || 'No email'} · {lead.emailOptOutAt ? 'Opted out' : lead.emailOptIn ? 'Opted in' : 'No consent'}
+            <Link className="button-small" to="/emails">Compose or view email history</Link>
           </p>
         ))}
-        {audit.messages.map((m) => <p key={m.id}>{m.executionMode} · {m.messageStatus} · {m.providerMessageId || m.errorMessage}</p>)}
       </div>
     </div>
   );

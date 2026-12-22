@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  Activity, FileSearch, FolderClock, LayoutDashboard, Menu, MessageSquareText, PencilLine, Wallet, X,
+  Activity, FileSearch, FolderClock, LayoutDashboard, Mail, Menu, MessageSquareText, PencilLine, Wallet, X,
 } from 'lucide-react';
 
 const links = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/audit', label: 'Website Audit', icon: FileSearch },
   { to: '/history', label: 'Audit History', icon: FolderClock },
-  { to: '/leads', label: 'Leads & WhatsApp', icon: MessageSquareText },
+  { to: '/leads', label: 'Leads', icon: MessageSquareText },
+  { to: '/emails', label: 'Outreach', icon: Mail },
   { to: '/orders', label: 'Orders & Payments', icon: Wallet },
   { to: '/drafts', label: 'Marketing Drafts', icon: PencilLine },
   { to: '/activity', label: 'Activity Log', icon: Activity },

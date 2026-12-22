@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, MessageSquareText, PencilLine } from 'lucide-react';
+import { Check, Copy, Mail, PencilLine } from 'lucide-react';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 
 const DRAFTS = {
@@ -10,8 +10,8 @@ const DRAFTS = {
     cta: 'Comment “AUDIT” to request a test audit.',
     metric: 'Measure the percentage of viewers who request an audit.',
   },
-  whatsapp: {
-    title: 'WhatsApp follow-up',
+  email: {
+    title: 'Email follow-up',
     audience: 'Prospects who explicitly opted in',
     initial: 'Hi! We reviewed the basic metadata on your website and found a few details worth checking. Would you like to see the audit summary?',
     cta: 'Reply YES to confirm you would like the summary.',
@@ -37,7 +37,7 @@ function DraftCard({ id, data, onError }) {
       window.setTimeout(() => setCopied(false), 1800);
     } catch { onError('Clipboard access is unavailable in this browser. You can select and copy the draft text.'); }
   }
-  const Icon = id === 'linkedin' ? PencilLine : MessageSquareText;
+  const Icon = id === 'linkedin' ? PencilLine : Mail;
   return (
     <section className="draft-card panel">
       <div className="draft-title"><span><Icon size={19} /></span><div><h2>{data.title}</h2><p>Editable draft · Not sent or published</p></div></div>

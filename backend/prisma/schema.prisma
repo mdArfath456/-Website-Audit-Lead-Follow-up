@@ -42,30 +42,33 @@ model Audit {
   updatedAt       DateTime @updatedAt
   orders          Order[]
   leads           Lead[]
-  messages        Message[]
+  legacyMessages  LegacyMessage[]
+  emails          EmailMessage[]
 }
 model Lead {
   id               Int       @id @default(autoincrement())
   auditId          Int
   audit            Audit     @relation(fields: [auditId], references: [id])
   name             String
-  phoneNumber      String
-  whatsappOptIn    Boolean   @default(false)
-  consentTimestamp DateTime?
-  whatsappOptOutAt DateTime?
-  whatsappOptOutSource String?
+  phoneNumber      String?
+  email            String?
+  emailOptIn       Boolean   @default(false)
+  emailConsentTimestamp DateTime?
+  emailOptOutAt    DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
-  messages         Message[]
+  legacyMessages   LegacyMessage[]
+  emails           EmailMessage[]
   orders           Order[]
   @@index([auditId])
+  @@index([email])
 }
-model Message {
+model LegacyMessage {
   id                Int      @id @default(autoincrement())
   leadId            Int?
-  lead              Lead?    @relation(fields: [leadId], references: [id])
+  lead              Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
   auditId           Int?
-  audit             Audit?   @relation(fields: [auditId], references: [id])
+  audit             Audit?   @relation(fields: [auditId], references: [id], onDelete: SetNull)
   recipient         String
   messageTemplate   String
   messageStatus     String
@@ -77,7 +80,7 @@ model Message {
   phoneNumber       String?
   messageBody       String?
   provider          String   @default("TWILIO")
-  statusHistory     WhatsAppMessageStatusHistory[]
+  statusHistory     LegacyMessageStatusHistory[]
   errorMessage      String?
   errorCode         String?
   isMock            Boolean  @default(false)
@@ -88,10 +91,10 @@ model Message {
   @@index([phoneNumber])
   @@index([direction, messageStatus])
 }
-model WhatsAppMessageStatusHistory {
+model LegacyMessageStatusHistory {
   id              Int      @id @default(autoincrement())
   messageId       Int
-  message         Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  message         LegacyMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   status          String
   occurredAt      DateTime?
   errorCode       String?
@@ -100,7 +103,7 @@ model WhatsAppMessageStatusHistory {
   createdAt       DateTime @default(now())
   @@index([messageId, occurredAt])
 }
-model WhatsAppWebhookEvent {
+model LegacyWebhookEvent {
   id                Int      @id @default(autoincrement())
   fingerprint       String   @unique
   eventType         String
@@ -113,10 +116,37 @@ model WhatsAppWebhookEvent {
   createdAt         DateTime @default(now())
   @@index([providerMessageId, processedAt])
 }
-model WhatsAppIntegration {
+model LegacyIntegration {
   id                        Int      @id @default(1)
   lastSuccessfulApiRequest  DateTime?
   updatedAt                 DateTime @updatedAt
+}
+model LegacyContactConsent {
+  leadId          Int      @id
+  optedIn         Boolean
+  consentAt       DateTime?
+  optedOutAt      DateTime?
+  optOutSource    String?
+}
+model EmailMessage {
+  id          Int      @id @default(autoincrement())
+  leadId      Int?
+  lead        Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  auditId     Int?
+  audit       Audit?   @relation(fields: [auditId], references: [id], onDelete: SetNull)
+  recipient   String
+  sender      String
+  subject     String
+  textBody    String
+  htmlBody    String?
+  messageId   String?
+  status      String
+  errorMessage String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([leadId, createdAt])
+  @@index([status, createdAt])
+  @@index([recipient])
 }
 model Order {
   id          Int       @id @default(autoincrement())

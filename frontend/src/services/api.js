@@ -1,14 +1,18 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const BASE = import.meta.env.DEV ? '/api' : (import.meta.env.VITE_API_URL || '/api');
 
 async function request(path, options) {
   const headers = { ...(options?.headers || {}) };
-  if (path.startsWith('/whatsapp/')) {
-    const token = sessionStorage.getItem('whatsappAdminToken');
+  if (path.startsWith('/email/') || (path === '/leads' && options?.method === 'POST')) {
+    const token = sessionStorage.getItem('emailAdminToken');
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   const response = await fetch(BASE + path, { ...options, headers });
   const json = await response.json();
-  if (!json.success) throw new Error(json.message);
+  if (!json.success) {
+    const error = new Error(json.message);
+    error.status = response.status;
+    throw error;
+  }
   return json.data;
 }
 

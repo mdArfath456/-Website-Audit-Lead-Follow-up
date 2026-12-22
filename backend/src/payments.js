@@ -322,13 +322,18 @@ export function addPaymentRoutes(app, db, { send, wrap }) {
   }));
 
   app.get('/api/activity', wrap(async (_req, res) => {
-    const [audits, leads, messages, orders, payments] = await Promise.all(
-      ['audit', 'lead', 'message', 'order', 'payment'].map((m) => db[m].findMany({ orderBy: { id: 'desc' }, take: 100 })));
+    const [audits, leads, messages, orders, payments] = await Promise.all([
+      db.audit.findMany({ orderBy: { id: 'desc' }, take: 100 }),
+      db.lead.findMany({ orderBy: { id: 'desc' }, take: 100 }),
+      db.emailMessage.findMany({ orderBy: { id: 'desc' }, take: 100 }),
+      db.order.findMany({ orderBy: { id: 'desc' }, take: 100 }),
+      db.payment.findMany({ orderBy: { id: 'desc' }, take: 100 }),
+    ]);
     const item = (type, id, at, status, link, mode) => ({ type, id, at, status, link, mode });
     send(res, [
       ...audits.map((a) => item('Audit', a.id, a.createdAt, a.auditStatus, `/audits/${a.id}`)),
-      ...leads.map((l) => item('Lead created', l.id, l.createdAt, l.whatsappOptIn ? 'OPTED IN' : 'NO CONSENT', `/audits/${l.auditId}`)),
-      ...messages.map((m) => item('WhatsApp attempt', m.id, m.createdAt, m.messageStatus, `/audits/${m.auditId}`, m.executionMode)),
+      ...leads.map((l) => item('Lead created', l.id, l.createdAt, l.emailOptIn ? 'EMAIL OPTED IN' : 'NO EMAIL CONSENT', `/audits/${l.auditId}`)),
+      ...messages.map((m) => item('Email message', m.id, m.createdAt, m.status, `/emails/${m.id}`, 'SMTP')),
       ...orders.map((o) => item('Order created', o.id, o.createdAt, 'PENDING', '/orders')),
       ...payments.map((p) => item('Payment initialized', p.id, p.createdAt, 'PENDING', '/orders', p.executionMode)),
       ...payments.filter((p) => p.verifiedAt).map((p) => item('Payment status updated', p.id, p.verifiedAt, p.paymentStatus, '/orders', p.executionMode)),

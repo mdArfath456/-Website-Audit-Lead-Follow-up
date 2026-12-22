@@ -8,6 +8,7 @@ import AuditHistory from './pages/AuditHistory.jsx';
 import Audits from './pages/Audits.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Drafts from './pages/Drafts.jsx';
+import Emails from './pages/Emails.jsx';
 import Leads from './pages/Leads.jsx';
 import Orders from './pages/Orders.jsx';
 import PaymentReturn from './pages/PaymentReturn.jsx';
@@ -29,6 +30,8 @@ function AppLayout() {
             <Route path="/history" element={<AuditHistory />} />
             <Route path="/audits/:id" element={<AuditDetail />} />
             <Route path="/leads" element={<Leads />} />
+            <Route path="/emails" element={<Emails />} />
+            <Route path="/emails/:id" element={<Emails />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/drafts" element={<Drafts />} />

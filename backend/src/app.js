@@ -5,20 +5,22 @@ import { addPaymentRoutes } from './payments.js';
 import { FIXED_EXTENDED_AUDIT_CURRENCY, FIXED_EXTENDED_AUDIT_MINOR, skipCashEnvironment } from './services/skipcash.service.js';
 import { safeFetch, FetchError } from './safeFetch.js';
 import { extractMetadata } from './audit.js';
-import {
-  addWhatsAppManagementRoutes,
-  addWhatsAppWebhookRoutes,
-  notifyLeadSafely,
-  sendAuditCompletedNotification,
-  sendLeadNotification,
-  whatsappConfiguration,
-} from './whatsapp.js';
-import {
-  normalizeTwilioPhoneNumber,
-  publicMessage,
-} from './services/twilioWhatsAppService.js';
+import { emailConfiguration } from './services/emailService.js';
+import { addEmailRoutes, assertEmailAdmin } from './email.js';
+import { z } from 'zod';
 
-export function createApp(db) {
+const maskEmail = (email) => {
+  if (!email) return null;
+  const [name, domain] = email.split('@');
+  return `${name.slice(0, 1)}***@${domain}`;
+};
+const publicLead = (lead) => ({
+  ...lead,
+  email: maskEmail(lead.email),
+  phoneNumber: lead.phoneNumber ? `****${lead.phoneNumber.slice(-4)}` : null,
+});
+
+export function createApp(db, options = {}) {
 const app = express();
 const allowedOrigins = new Set([
   process.env.FRONTEND_URL || 'http://localhost:5173',
@@ -29,15 +31,13 @@ const send = (res, data, status = 200, message = 'OK') => res.status(status).jso
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
 app.use(helmet(), cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
-addWhatsAppWebhookRoutes(app, db, { send, wrap });
-
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '64kb' }));
 
 app.get('/api/health', (_req, res) => {
-  const whatsappConfig = whatsappConfiguration();
+  const mailConfig = emailConfiguration();
   return send(res, {
     status: 'up',
-    whatsappMode: whatsappConfig.configured ? 'TWILIO' : 'DISCONNECTED',
+    emailMode: mailConfig.configured ? 'SMTP' : 'DISCONNECTED',
     skipcashMode: ['live', 'production'].includes(skipCashEnvironment())
       ? 'LIVE'
       : skipCashEnvironment() === 'sandbox' ? 'SANDBOX' : 'SIMULATED',
@@ -49,7 +49,9 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-addWhatsAppManagementRoutes(app, db, { send, wrap });
+addEmailRoutes(app, db, { send, wrap }, options.emailService, {
+  localOnlyAdmin: options.emailAdminLocalOnly === true,
+});
 
 app.post('/api/audits', wrap(async (req, res) => {
   const websiteUrl = req.body?.url;
@@ -58,21 +60,6 @@ app.post('/api/audits', wrap(async (req, res) => {
     const page = await safeFetch(websiteUrl);
     const data = { websiteUrl, finalUrl: page.finalUrl, httpStatus: page.status, auditStatus: 'COMPLETED', ...extractMetadata(page.body) };
     const audit = await db.audit.create({ data });
-    if (process.env.WHATSAPP_NOTIFY_AUDIT_COMPLETED === 'true') {
-      try {
-        const leads = await db.lead.findMany({ where: { auditId: audit.id, whatsappOptIn: true } });
-        for (const lead of leads) {
-          await notifyLeadSafely(
-            db,
-            (recipient) => sendAuditCompletedNotification({ lead: recipient, audit }),
-            lead,
-            `audit-completed:${audit.id}:${lead.id}`,
-          );
-        }
-      } catch {
-        console.warn('WhatsApp audit notifications could not be processed; the completed audit will be returned');
-      }
-    }
     send(res, audit, 201, 'Audit completed');
   } catch (error) {
     if (error instanceof FetchError && error.status !== 400)
@@ -86,52 +73,53 @@ app.get('/api/audits', wrap(async (_req, res) => send(res, await db.audit.findMa
 app.get('/api/audits/:id', wrap(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) throw new FetchError('Invalid audit id', 400);
-  const audit = await db.audit.findUnique({ where: { id }, include: { leads: true, messages: { orderBy: { id: 'desc' } } } });
+  const audit = await db.audit.findUnique({ where: { id }, include: { leads: true, orders: true } });
   if (!audit) throw new FetchError('Audit not found', 404);
-  send(res, { ...audit, messages: audit.messages.map(publicMessage) });
+  send(res, { ...audit, leads: audit.leads.map(publicLead) });
 }));
 
 app.post('/api/leads', wrap(async (req, res) => {
-  const { auditId, name, phoneNumber, whatsappOptIn } = req.body || {};
-  const normalizedPhone = normalizeTwilioPhoneNumber(phoneNumber);
-  if (!Number.isInteger(auditId) || typeof name !== 'string' || !name.trim() || name.length > 100 || !normalizedPhone)
-    throw new FetchError('auditId, name and a phone number like +10000000000 are required', 400);
+  const parsed = z.object({
+    auditId: z.number().int().positive(),
+    name: z.string().trim().min(1).max(100),
+    phoneNumber: z.string().trim().regex(/^\+[1-9]\d{7,14}$/).optional().or(z.literal('')),
+    email: z.string().trim().email().max(254).optional().or(z.literal('')),
+    emailOptIn: z.boolean().optional().default(false),
+  }).safeParse(req.body || {});
+  if (!parsed.success) throw new FetchError('Provide a valid audit, lead name, and optional phone/email', 400);
+  const { auditId, name, emailOptIn } = parsed.data;
+  const phoneNumber = parsed.data.phoneNumber || null;
+  const leadEmail = parsed.data.email || null;
+  if (emailOptIn && (!leadEmail || !leadEmail.trim())) {
+    throw new FetchError('An email address is required to record email consent', 400);
+  }
+  if (emailOptIn) assertEmailAdmin(req, { localOnlyAdmin: options.emailAdminLocalOnly === true });
   const audit = await db.audit.findUnique({ where: { id: auditId } });
   if (!audit) throw new FetchError('Audit not found', 404);
-  const optIn = whatsappOptIn === true;
-  const data = { auditId, name: name.trim(), phoneNumber: normalizedPhone, whatsappOptIn: optIn, consentTimestamp: optIn ? new Date() : null };
-  const lead = await db.lead.create({ data });
-  if (optIn && process.env.WHATSAPP_NOTIFY_NEW_LEADS === 'true') {
-    await notifyLeadSafely(
-      db,
-      (recipient) => sendLeadNotification({ lead: recipient }),
-      lead,
-      `lead-created:${lead.id}`,
-    );
-  }
-  if (optIn && audit.auditStatus === 'COMPLETED' && process.env.WHATSAPP_NOTIFY_AUDIT_COMPLETED === 'true') {
-    await notifyLeadSafely(
-      db,
-      (recipient) => sendAuditCompletedNotification({ lead: recipient, audit }),
-      lead,
-      `audit-completed:${auditId}:${lead.id}`,
-    );
-  }
-  send(res, lead, 201, 'Lead created');
+  const lead = await db.lead.create({
+    data: {
+      auditId,
+      name,
+      phoneNumber,
+      email: leadEmail,
+      emailOptIn,
+      emailConsentTimestamp: emailOptIn ? new Date() : null,
+    },
+  });
+  send(res, publicLead(lead), 201, 'Lead created');
 }));
 
-app.get('/api/leads', wrap(async (_req, res) => send(res, await db.lead.findMany({ orderBy: { id: 'desc' } }))));
+app.get('/api/leads', wrap(async (_req, res) => send(
+  res,
+  (await db.lead.findMany({ orderBy: { id: 'desc' } })).map(publicLead),
+)));
 
 app.get('/api/leads/:id', wrap(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) throw new FetchError('Invalid lead id', 400);
-  const lead = await db.lead.findUnique({ where: { id }, include: { audit: true, messages: { orderBy: { id: 'desc' } }, orders: true } });
+  const lead = await db.lead.findUnique({ where: { id }, include: { audit: true, orders: true } });
   if (!lead) throw new FetchError('Lead not found', 404);
-  send(res, {
-    ...lead,
-    messages: lead.messages.map(publicMessage),
-    phoneNumber: `****${lead.phoneNumber.slice(-4)}`,
-  });
+  send(res, { ...publicLead(lead), audit: lead.audit, orders: lead.orders });
 }));
 
 addPaymentRoutes(app, db, { send, wrap });
