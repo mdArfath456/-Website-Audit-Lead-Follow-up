@@ -19,7 +19,7 @@ Application A prototype for the full-stack practical test. It provides server-si
 - **SkipCash:** The local example configuration defaults to simulated mode. Historical QA reports document a sandbox checkout-page attempt, but no completed payment or provider-delivered webhook has been verified. See the QA reports for the differing historical snapshots.
 - **Access control:** There is no general user login or authorization layer for audit, order, and payment APIs. Do not expose this prototype publicly.
 - **Other limits:** The audit is a basic metadata inspection, not a full SEO analysis. The fetcher does not support compressed responses; non-UTF-8 pages may decode incorrectly; DNS resolution time is outside the request timeout.
-- **Submission evidence:** Active time is not recorded here. No demo video is included.
+- **Submission evidence:** App screenshots are included below. No demo video is included, and active time is not recorded here.
 
 ## Requirements
 
@@ -95,6 +95,15 @@ Automated provider tests use mocks. They do not send email or complete a SkipCas
 - [SkipCash integration and configuration](docs/PAYMENT_INTEGRATION.md)
 - [General QA report](docs/QA_REPORT.md)
 - [SkipCash QA report](docs/SKIPCASH_QA_REPORT.md)
+
+## Screenshots
+
+These are local app screenshots captured without customer contact details:
+
+- [Website audit form](screenshots/01-website-audit.png)
+- [Marketing drafts](screenshots/02-marketing-drafts.png)
+- [Filtered audit history](screenshots/03-audit-history.png)
+- [Example website audit results](screenshots/04-audit-results.png)
 
 ## Practical-test readiness
 
