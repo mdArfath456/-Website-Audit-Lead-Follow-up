@@ -4,6 +4,8 @@
 **Environment:** SkipCash sandbox; no production requests were made.  
 **Overall result:** **Not production-ready.** Sandbox checkout creation and mocked payment-status handling pass, but an actual completed payment/webhook and the post-payment Extended Audit activation workflow have not been verified.
 
+> **Historical snapshot reconciliation:** A shorter historical payment report recorded 33 tests and said no sandbox credentials or real checkout attempt were available. This detailed report records 45 tests and a sandbox checkout page that remained pending. The reports reflect different or inconsistent local snapshots; neither documents a completed transaction or provider-delivered webhook. The shorter report's useful details are consolidated below. The latest local backend test run recorded in the root [README](../README.md) passed 42 tests. The example configuration currently defaults to simulated mode.
+
 ## Test results
 
 | Test case | Expected result | Actual result | Status |
@@ -89,8 +91,14 @@ The configured backend has no public HTTPS webhook URL. SkipCash cannot currentl
 - `backend/prisma/schema.prisma`
 - `backend/prisma/migrations/20261222140000_payment_creation_lock/migration.sql`
 - `frontend/src/pages/Orders.jsx`
-- `PAYMENT_INTEGRATION.md`
+- `docs/PAYMENT_INTEGRATION.md`
 - `docs/SKIPCASH_QA_REPORT.md`
+
+## Details retained from the former short report
+
+- The short report recorded that the backend health endpoint returned `status: up`, the frontend payment-result route returned HTTP 200, and the local payment mode was `SIMULATED`.
+- It recorded that no sandbox payment was completed and no payment was marked successful from a browser redirect.
+- Its database migration and test count are historical and are not represented as the current verification state.
 
 ## Remaining requirements and production decision
 

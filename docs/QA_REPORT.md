@@ -1,4 +1,6 @@
-# Email migration QA report
+# Historical email migration QA report
+
+> This is a historical snapshot, not the current overall test report. Its 40-test count and dependency-audit result belong to the run documented below. The latest local backend test run recorded in the root [README](../README.md) passed 42 tests. Re-run the dependency audit before submission if its current result is needed.
 
 ## Summary
 

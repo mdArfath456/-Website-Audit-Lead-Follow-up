@@ -1,5 +1,7 @@
 # SkipCash Payment Integration
 
+> The code supports simulated and configured sandbox payment flows. A real completed transaction and provider-delivered webhook have not been verified. See [the SkipCash QA report](./SKIPCASH_QA_REPORT.md) for historical test details.
+
 ## Configuration
 
 Set backend variables in `backend/.env` using `backend/.env.example` as a template.

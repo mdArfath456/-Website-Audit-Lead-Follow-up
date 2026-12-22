@@ -1,5 +1,7 @@
 # Backend SMTP email setup
 
+> This documents the active email workflow. Email is not a replacement for the practical test's required WhatsApp Cloud API integration.
+
 The application sends email directly through a configured SMTP server using Nodemailer. SMTP credentials are read by the backend only; they must never be placed in a `VITE_*` variable or returned by an API.
 
 ## Configure the backend
@@ -35,15 +37,17 @@ The API only reports sanitized SMTP settings and a masked account address. It ne
 
 ## Run and test
 
+Run these commands from the repository root. Prefer `npm ci` to install the versions recorded in the lockfile.
+
 ```powershell
 cd backend
-npm install
+npm ci
 npx prisma migrate deploy
 npm test
 npm run dev
 ```
 
-Run the frontend separately with `cd frontend; npm install; npm run dev`, then open `http://localhost:5173`. `npm run dev` starts the backend in local-only email-admin mode: it binds to `127.0.0.1` and permits email management requests only from loopback clients and local HTTP origins, so the browser needs no token. `npm start` does not enable this mode and continues to require `EMAIL_ADMIN_TOKEN`. Never expose the local development server publicly. Use **Test connection** to verify SMTP authentication; this sends no email.
+Run the frontend separately with `cd frontend; npm ci; npm run dev`, then open `http://localhost:5173`. `npm run dev` starts the backend in local-only email-admin mode: it binds to `127.0.0.1` and permits email management requests only from loopback clients and local HTTP origins, so the browser needs no token. `npm start` does not enable this mode and continues to require `EMAIL_ADMIN_TOKEN`. Never expose the local development server publicly. Use **Test connection** to verify SMTP authentication; this sends no email.
 
 To deliberately send a test message outside the application, specify an approved test recipient:
 

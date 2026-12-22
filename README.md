@@ -1,92 +1,101 @@
 # Website Audit & Lead Follow-up
-Basic HTML metadata inspection only. Not a full SEO audit.
-Built: health, secure audit, history, detail, leads with consent. See docs/SDLC_PLAN.md for the rest.
 
-The React dashboard includes an overview, website audit form, searchable audit history, lead and email management, Extended Audit orders/payments, editable marketing drafts, and an activity log. Navigation is responsive and uses Lucide icons. Dashboard summaries are calculated from backend API records.
+Application A prototype for the full-stack practical test. It provides server-side website metadata audits, lead records, SMTP email follow-up, and SkipCash order/payment flows.
 
-## Run (Node 20.19+, PowerShell)
-    cd backend
-    Copy-Item .env.example .env
-    npm install
-    npx prisma migrate deploy
-    npm run seed
-    npm run dev
-    npm test
+> **Submission status:** This repository covers Application A only. It does not contain the Rust Application B. The active outreach integration is email, not WhatsApp Cloud API; this does not meet the brief's required WhatsApp send and consent workflow. Do not present this version as fully compliant until that gap is resolved.
 
-## API
-- GET /api/health
-- POST /api/audits {"url":"https://example.com"}
-- GET /api/audits, GET /api/audits/:id
-- POST /api/leads {"auditId":1,"name":"Test","email":"test@example.com","emailOptIn":true}
-- GET /api/leads
-- GET /api/health
+## What is implemented
 
-Creating a lead with `emailOptIn: true` requires administrator authorization; ordinary lead creation does not. The development server's email-admin access is restricted to loopback.
+- Server-side HTTP(S) metadata inspection with final URL, response status, page title, description, canonical URL, first H1, and Open Graph fields.
+- Audit history/detail, durable SQLite records, seed data, and lead management.
+- Email opt-in, consent timestamps, opt-out, SMTP message history, and allowlisted email templates.
+- Fixed-price 10.00 QAR Extended Audit orders with simulated payment mode by default and a SkipCash sandbox integration path.
+- Payment webhook signature verification and guarded payment-state transitions.
+- Activity history and editable LinkedIn/email drafts.
 
-## Security and limits
-HTTP/S only; every resolved IP must be public; the connection is pinned to the checked IP; max 5 redirects; 9s per request; 2 MB; HTML only. Email send actions are rate limited. The development server grants email-admin access only over loopback; other starts require backend `EMAIL_ADMIN_TOKEN`. Keep the token backend-only; do not expose administrative APIs publicly.
-Other audit limits: no compressed responses, non-UTF-8 pages may decode wrongly, DNS lookup time is outside the timeout.
+## Known gaps and limits
 
-## SMTP email
+- **WhatsApp:** There is no active WhatsApp Cloud API send or webhook integration, no current WhatsApp opt-in workflow, and no WhatsApp outreach draft. Legacy WhatsApp records are retained only as historical data. Email is not a substitute for this requirement.
+- **SkipCash:** The local example configuration defaults to simulated mode. Historical QA reports document a sandbox checkout-page attempt, but no completed payment or provider-delivered webhook has been verified. See the QA reports for the differing historical snapshots.
+- **Access control:** There is no general user login or authorization layer for audit, order, and payment APIs. Do not expose this prototype publicly.
+- **Other limits:** The audit is a basic metadata inspection, not a full SEO analysis. The fetcher does not support compressed responses; non-UTF-8 pages may decode incorrectly; DNS resolution time is outside the request timeout.
+- **Submission evidence:** Active time is not recorded here. No demo video is included.
 
-See [EMAIL_SETUP.md](./EMAIL_SETUP.md) for SMTP credentials, Gmail app-password guidance, administrator access, consent and unsubscribe handling, endpoints, and local testing. SMTP credentials and application tokens belong only in `backend/.env`; never place them in Vite variables or frontend code.
+## Requirements
 
-Email messages are persisted with `PENDING`, `SENT`, and `FAILED` status. `SENT` means the SMTP server accepted submission; it does not prove delivery or reading. Lead templates are allowlisted, HTML-escaped, require explicit current email consent, and include a signed unsubscribe link. WhatsApp consent is retained only as historical data and is never copied into email consent.
+- Node.js 20.19 or newer and npm.
+- PowerShell for the commands below.
 
-- `GET /api/email/settings` — show sanitized SMTP readiness.
-- `POST /api/email/test-connection` — check SMTP connectivity without sending an email.
-- `POST /api/email/send` — send a manual message.
-- `POST /api/email/lead/:leadId/send` — send an allowlisted template to a consented lead.
-- `GET /api/email/leads` and `POST /api/email/lead/:leadId/contact` — manage email details and consent for existing leads.
-- `GET /api/email/messages` and `/api/email/messages/:id` — view persisted SMTP submissions.
-- `GET /api/email/unsubscribe` — process a signed opt-out link.
+## Run locally
 
-Automated tests mock Nodemailer; they never send actual email. See the setup guide for a deliberately explicit test-send command.
+Open two PowerShell terminals from the repository root.
 
-## Frontend
-    cd frontend
-    npm install
-    npm run dev
+### Backend
 
-Then open http://localhost:5173. Run `npx prisma migrate deploy` in backend first.
+```powershell
+Set-Location backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run seed
+npm test
+npm run dev
+```
 
-## SkipCash Sandbox Payment Integration
-- `SKIPCASH_MODE=sandbox` enables the real SkipCash Sandbox integration.
-- `SKIPCASH_MODE=SIMULATED` keeps an explicit local-only simulator for development.
-- Use `SKIPCASH_SECRET_KEY` and `SKIPCASH_WEBHOOK_SECRET` for the credentials named in the implementation brief.
-- Set `SKIPCASH_KEY_ID`, `SKIPCASH_KEY_SECRET`, `SKIPCASH_WEBHOOK_KEY`, and optionally `SKIPCASH_CLIENT_ID` for real Sandbox use.
-- `EXTENDED_AUDIT_PRICE` is the backend-controlled price in minor units (1000 = 10.00).
-- `EXTENDED_AUDIT_CURRENCY` and `FRONTEND_URL`/`BACKEND_URL` configure the service and return URLs.
-- Authorization: Base64 HMAC-SHA256 of the sent fields in the order of SkipCash's Node.js sample.
-- Source: Create Payment page and Node.js sample from SkipCash. Not yet tested against the sandbox.
-- Webhook: POST /api/payments/skipcash/webhook. Set SKIPCASH_WEBHOOK_KEY and configure the public URL under Sandbox - Credentials.
-- Status 2 is PAID; 3, 4, 5 are FAILED; others are ignored. Unknown payment IDs get HTTP 200 and no change.
-- Only PENDING can change. A later PAID after FAILED is logged and ignored.
-- The webhook has no currency field, so the order's currency is assumed. Source: SkipCash Webhooks page.
+The development server binds to loopback and enables local-only email administration. The example configuration uses simulated payments and empty SMTP credentials. To use SMTP or SkipCash sandbox features, configure the corresponding backend-only values in `backend/.env`; never commit that file or expose secrets through frontend variables.
 
-## Known gaps
-SkipCash is not tested against the real sandbox; live SMTP delivery has not been tested; no deployment configuration or demo video is included.
+### Frontend
 
-## Application A acceptance checklist
-- [x] Public HTTP(S) page metadata audit with server-side fetching
-- [x] Private, local and loopback destinations blocked
-- [x] Redirect DNS addresses rechecked
-- [x] Durable SQLite audit, lead, email-message and order records
-- [x] Separate email consent, consent timestamp and opt-out state
-- [x] Backend SMTP sending, allowlisted templates, signed unsubscribe links
-- [x] Historic WhatsApp messages and consent retained in legacy tables
-- [x] Fixed server-controlled Extended Audit price
-- [x] Clearly labeled simulated SkipCash adapter
-- [x] Real SkipCash Sandbox service module retained for supplied credentials
-- [x] Webhook signature verification and idempotent state transitions
-- [x] LinkedIn and email drafts with audience, CTA and metric
-- [x] Activity/history view
-- [x] Pull-request CI for backend tests and frontend build
-- [ ] Live SMTP send to a controlled test recipient
-- [ ] Real SkipCash Sandbox checkout (organizer credentials required)
+In the second terminal:
 
-## Mock versus live behavior
-SMTP remains disconnected until the backend environment contains valid credentials. Automated email tests mock SMTP submission. `SKIPCASH_MODE=SIMULATED` avoids external payment requests. Live modes require credentials in backend environment variables only. SMTP acceptance is never presented as confirmed delivery, and a simulated payment is never presented as a real SkipCash payment.
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
 
-## Deployment (not done)
-Netlify: base frontend, publish dist, set VITE_API_URL, add an SPA redirect. Render: persistent disk, DATABASE_URL on that disk, run prisma migrate deploy at start, set FRONTEND_URL. There is no user login, so do not expose this publicly as it is.
+Open <http://localhost:5173>. Vite proxies `/api` requests to the local backend at `http://127.0.0.1:5000`.
+
+### Seed data
+
+`npm run seed` creates or updates:
+
+- A completed `https://example.com` audit and a failed `.invalid` audit.
+- Fictional opted-in and no-consent leads.
+- One pending and one failed simulated 10.00 QAR payment.
+
+The seeded addresses use the reserved `.test` domain. Do not use seed data as real customer data.
+
+## Tests and CI
+
+Latest local verification in this workspace:
+
+- Backend: `npm test` — 42 tests passed across 6 test files.
+- Frontend: `npm run build` — passed.
+
+The GitHub Actions workflow runs backend dependency installation, Prisma generation/migrations and tests, plus frontend dependency installation and production build, on pull requests and pushes to `main`. A remote CI run was not verified as part of this documentation pass.
+
+Automated provider tests use mocks. They do not send email or complete a SkipCash payment.
+
+## Configuration and security
+
+- Start from [`backend/.env.example`](backend/.env.example). Keep real credentials only in the ignored `backend/.env`.
+- SMTP administration and unsubscribe signing use separate backend secrets. See [Email setup](docs/EMAIL_SETUP.md).
+- SkipCash secrets are backend-only. Simulated mode makes no provider request; sandbox setup and webhook behavior are documented in [SkipCash integration](docs/PAYMENT_INTEGRATION.md).
+- The audit fetcher accepts HTTP(S), blocks private/local destinations, rechecks redirect destinations, pins connections to checked addresses, and limits redirects, time, and response size.
+- Email `SENT` means SMTP accepted the message, not that it was delivered or read.
+- A browser payment return never marks an order paid; live payment status must come from the signed webhook.
+
+## Documentation
+
+- [Implementation overview and requirement status](docs/IMPLEMENTATION_OVERVIEW.md)
+- [AI work log](docs/AI_WORK_LOG.md)
+- [Email setup and API](docs/EMAIL_SETUP.md)
+- [SkipCash integration and configuration](docs/PAYMENT_INTEGRATION.md)
+- [General QA report](docs/QA_REPORT.md)
+- [SkipCash QA report](docs/SKIPCASH_QA_REPORT.md)
+
+## Practical-test readiness
+
+The audit, persistence, security-guard, tests, and CI foundations are present. Before claiming full Application A completion, implement or explicitly agree with the organizers on a documented WhatsApp Cloud API mock, add the required WhatsApp consent and draft, and complete an approved sandbox verification when credentials and test recipients are available. The separate Rust Application B is not part of this repository.
