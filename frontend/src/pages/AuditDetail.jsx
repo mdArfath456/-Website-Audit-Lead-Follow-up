@@ -46,14 +46,23 @@ export default function AuditDetail() {
   return (
     <div className="page-stack">
       <Link to="/history" className="icon-link"><ArrowLeft size={15} /> Back to audit history</Link>
-      <div className="card">
+      <section className="audit-report card">
         <div className="panel-heading">
           <div><h2>{audit.websiteUrl}</h2><p>Submitted {new Date(audit.createdAt).toLocaleString()}</p></div>
           <StatusBadge status={audit.auditStatus}>{audit.auditStatus}</StatusBadge>
         </div>
         {audit.errorMessage && <p className="error">{audit.errorMessage}</p>}
-        <dl>{[['websiteUrl', 'Submitted URL'], ...Object.entries(FIELDS)].map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{audit[key] ?? 'Not found'}</dd></div>)}</dl>
-      </div>
+        <dl className="audit-detail-grid">{[['websiteUrl', 'Submitted URL'], ...Object.entries(FIELDS)].map(([key, label]) => {
+          const value = audit[key];
+          const wide = ['metaDescription', 'ogDescription'].includes(key);
+          return (
+            <div className={`audit-detail${wide ? ' audit-detail--wide' : ''}${key === 'httpStatus' ? ' audit-detail--status' : ''}`} key={key}>
+              <dt>{label}</dt>
+              <dd className={value == null ? 'audit-detail-missing' : undefined}>{value ?? 'Not found'}</dd>
+            </div>
+          );
+        })}</dl>
+      </section>
       <form className="card" onSubmit={addLead}>
         <h2>Add a lead</h2>
         <p>Use fictional contact information for assessment testing.</p>

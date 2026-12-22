@@ -14,6 +14,7 @@ export default function Leads() {
   const [audits, setAudits] = useState([]);
   const [form, setForm] = useState({ auditId: '', name: '', phoneNumber: '', email: '', emailOptIn: false });
   const adminToken = sessionStorage.getItem('emailAdminToken') || '';
+  const [localOnlyAdmin, setLocalOnlyAdmin] = useState(false);
   const [editingLeadId, setEditingLeadId] = useState('');
   const [contactForm, setContactForm] = useState({ email: '', emailOptIn: false });
   const [error, setError] = useState('');
@@ -22,8 +23,11 @@ export default function Leads() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    const access = await apiGet('/email/access');
+    const allowLocalAdmin = access.localOnly === true;
+    setLocalOnlyAdmin(allowLocalAdmin);
     const [nextLeads, nextAudits] = await Promise.all([api('/leads'), api('/audits')]);
-    if (adminToken) {
+    if (adminToken || allowLocalAdmin) {
       try {
         setLeads(await apiGet('/email/leads'));
       } catch (e) {
@@ -39,6 +43,8 @@ export default function Leads() {
   useEffect(() => {
     load().catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [load]);
+
+  const hasAdminAccess = Boolean(adminToken || localOnlyAdmin);
 
   async function saveLead(event) {
     event.preventDefault();
@@ -99,7 +105,7 @@ export default function Leads() {
     <div className="page-stack">
       <ErrorMessage>{error}</ErrorMessage>
       {notice && <div className="notice-message"><Mail size={17} />{notice}</div>}
-      {!adminToken && <p className="muted">Management controls are unavailable in this browser session.</p>}
+      {!hasAdminAccess && <p className="muted">Management controls are unavailable in this browser session.</p>}
       {editingLeadId && (
         <section className="panel">
           <div className="panel-heading"><div><h2>Update lead email and consent</h2><p>Changing an email address clears consent for the previous address.</p></div></div>
@@ -107,7 +113,7 @@ export default function Leads() {
             <label>Email address<input required type="email" maxLength="254" value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} /></label>
             <label className="consent-label"><input type="checkbox" checked={contactForm.emailOptIn} onChange={(event) => setContactForm({ ...contactForm, emailOptIn: event.target.checked })} /><span>Explicitly consented to email follow-ups at this address</span></label>
             <p className="form-hint">Enabling consent records the current time. An opted-out lead must explicitly consent again before future follow-ups.</p>
-            <div className="table-actions"><button disabled={busy || !adminToken}>{busy ? 'Saving…' : 'Save contact'}</button><button type="button" className="button-secondary" onClick={() => setEditingLeadId('')}>Cancel</button></div>
+            <div className="table-actions"><button disabled={busy || !hasAdminAccess}>{busy ? 'Saving…' : 'Save contact'}</button><button type="button" className="button-secondary" onClick={() => setEditingLeadId('')}>Cancel</button></div>
           </form>
         </section>
       )}
@@ -125,7 +131,7 @@ export default function Leads() {
           <label>Phone number (optional)<input type="tel" inputMode="tel" placeholder="+97455123456" value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} /></label>
           <label className="consent-label"><input type="checkbox" checked={form.emailOptIn} onChange={(event) => setForm({ ...form, emailOptIn: event.target.checked })} /><span>This person explicitly consented to email follow-ups</span></label>
           <p className="form-hint">Email opt-in requires an email address. Existing WhatsApp consent is not treated as email consent.</p>
-          <button disabled={busy || !adminToken || audits.length === 0}>{busy ? 'Saving…' : 'Save lead'}</button>
+          <button disabled={busy || !hasAdminAccess || audits.length === 0}>{busy ? 'Saving…' : 'Save lead'}</button>
         </form>
       </section>
       <section className="panel">
@@ -142,11 +148,11 @@ export default function Leads() {
           { key: 'actions', label: 'Actions', render: (lead) => (
             <div className="table-actions">
               <Link className="button-small" to="/emails"><Send size={14} /> Compose</Link>
-              <button className="button-small" disabled={busy || !adminToken} onClick={() => {
+              <button className="button-small" disabled={busy || !hasAdminAccess} onClick={() => {
                 setEditingLeadId(String(lead.id));
                 setContactForm({ email: lead.email || '', emailOptIn: Boolean(lead.emailOptIn && !lead.emailOptOutAt) });
               }}>Edit consent</button>
-              {lead.emailOptIn && !lead.emailOptOutAt && <button className="button-small" disabled={busy || !adminToken} onClick={() => optOut(lead)}>Record opt-out</button>}
+              {lead.emailOptIn && !lead.emailOptOutAt && <button className="button-small" disabled={busy || !hasAdminAccess} onClick={() => optOut(lead)}>Record opt-out</button>}
             </div>
           ) },
         ]} />
