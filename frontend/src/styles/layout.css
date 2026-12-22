@@ -1,0 +1,44 @@
+.app-shell { min-height: 100vh; }
+.sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; display: flex; width: 252px; flex-direction: column; padding: 22px 16px 16px; border-right: 1px solid #e6eaf0; background: #fff; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 2px 9px 26px; color: #172033; }
+.brand:hover { color: #172033; text-decoration: none; }
+.brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #eaf1ff; color: #2563eb; }
+.brand strong, .brand small, .profile-copy strong, .profile-copy small { display: block; }
+.brand strong { font-size: 14px; letter-spacing: -.01em; }
+.brand small { margin-top: 3px; color: #98a2b3; font-size: 11px; }
+.nav-section-label { padding: 5px 10px 10px; color: #98a2b3; font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.sidebar-nav { display: grid; gap: 4px; }
+.nav-link { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 11px; border-radius: 8px; color: #667085; font-size: 13px; font-weight: 650; transition: background .15s, color .15s; }
+.nav-link:hover { background: #f4f7fc; color: #344054; text-decoration: none; }
+.nav-link.active { background: #edf4ff; color: #1d5fd0; }
+.sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 14px 6px 4px; border-top: 1px solid #eef0f4; }
+.profile-avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: #e8edff; color: #4353a7; font-size: 11px; font-weight: 800; }
+.profile-copy { flex: 1; }
+.profile-copy strong { color: #344054; font-size: 12px; }
+.profile-copy small, .version { margin-top: 3px; color: #98a2b3; font-size: 11px; }
+.app-content { min-height: 100vh; margin-left: 252px; }
+.topbar { display: flex; min-height: 112px; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 38px; border-bottom: 1px solid #e7eaf0; background: #fff; }
+.topbar h1 { margin: 5px 0 3px; color: #172033; font-size: 22px; letter-spacing: -.035em; }
+.topbar p { margin: 0; color: #7a8495; font-size: 13px; }
+.breadcrumb { color: #98a2b3; font-size: 11px; font-weight: 650; }
+.breadcrumb span { margin: 0 6px; color: #c4cbd5; }
+.topbar-user { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 1px solid #e5e9f0; border-radius: 50%; background: #fafbfc; color: #667085; }
+.app-main { max-width: 1440px; margin: 0 auto; padding: 28px 38px 56px; }
+.mobile-menu, .sidebar-backdrop { display: none; }
+@media (max-width: 960px) {
+  .sidebar { width: 220px; }
+  .app-content { margin-left: 220px; }
+  .topbar { padding-right: 24px; padding-left: 24px; }
+  .app-main { padding: 24px; }
+}
+@media (max-width: 760px) {
+  .sidebar { width: min(290px, 85vw); transform: translateX(-105%); transition: transform .18s ease; box-shadow: 12px 0 32px rgba(16, 24, 40, .12); }
+  .sidebar.sidebar-open { transform: translateX(0); }
+  .sidebar-backdrop { position: fixed; z-index: 19; inset: 0; display: block; border: 0; background: rgba(16, 24, 40, .28); }
+  .mobile-menu { position: fixed; z-index: 30; top: 16px; left: 15px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; color: #475467; }
+  .app-content { margin-left: 0; }
+  .topbar { min-height: 108px; padding: 16px 18px 16px 62px; }
+  .topbar h1 { font-size: 20px; }
+  .topbar p { max-width: 280px; }
+  .app-main { padding: 18px 14px 40px; }
+}

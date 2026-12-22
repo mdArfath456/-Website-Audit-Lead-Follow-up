@@ -1,0 +1,57 @@
+.page-stack { display: grid; gap: 18px; }
+.panel, .card { min-width: 0; padding: 21px; border: 1px solid #e8ebf1; border-radius: 12px; background: #fff; box-shadow: 0 2px 5px rgba(16, 24, 40, .025); }
+.card input:not([type="checkbox"]), .card select, .card textarea { width: 100%; min-height: 38px; margin: 0 0 12px; padding: 9px 10px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; font-size: 12px; }
+.card input:focus, .card select:focus, .card textarea:focus { border-color: #84adf4; outline: 0; box-shadow: 0 0 0 3px rgba(37, 99, 235, .10); }
+.card button:not(.button-small):not(.button-secondary):not(.button-link) { min-height: 36px; padding: 8px 13px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; box-shadow: none; font-size: 11px; font-weight: 700; }
+.card button:not(.button-small):not(.button-secondary):not(.button-link):hover:not(:disabled) { background: #1d4ed8; box-shadow: none; transform: none; }
+.card label:not(.consent-label) { display: flex; align-items: center; gap: 8px; color: #344054; font-size: 11px; font-weight: 650; }
+.error { color: #b42318; }
+.badge { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid #f4dda0; border-radius: 999px; background: #fffaeb; color: #946200; font-size: 10px; font-weight: 750; }
+.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
+.panel-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: 15px; }
+.panel-heading h2 svg { color: #667085; }
+.panel-heading p { margin: 0; color: #98a2b3; font-size: 12px; }
+.text-link, .icon-link { display: inline-flex; align-items: center; gap: 6px; color: #2563eb; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.table-scroll { width: 100%; overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; text-align: left; }
+.data-table th { padding: 11px 12px; border-bottom: 1px solid #e9edf3; background: #fafbfc; color: #7a8495; font-size: 10px; font-weight: 800; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
+.data-table td { padding: 13px 12px; border-bottom: 1px solid #f0f2f5; color: #475467; font-size: 12px; vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: #fbfcfe; }
+.table-primary-link, .table-main { display: inline-block; max-width: 280px; overflow: hidden; color: #344054; font-weight: 700; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
+.table-actions { display: flex; align-items: center; gap: 7px; }
+.table-empty { padding: 32px 16px; color: #475467; text-align: center; font-size: 13px; }
+.table-empty p { margin: 5px 0 0; font-size: 12px; }
+.status-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border: 1px solid #eaecf0; border-radius: 999px; background: #f9fafb; color: #475467; font-size: 10px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.status-completed, .status-paid, .status-opted-in, .status-delivered, .status-connected { border-color: #b7e4c7; background: #ecfdf3; color: #16794c; }
+.status-accepted { border-color: #c8d7ff; background: #eff4ff; color: #3538cd; }
+.status-failed, .status-no-consent, .status-cancelled, .status-disconnected { border-color: #f4c7c7; background: #fff1f1; color: #b42318; }
+.status-pending, .status-mock, .status-simulated, .status-live, .status-sandbox { border-color: #f4dda0; background: #fffaeb; color: #946200; }
+.status-in-progress, .status-opted-in { border-color: #c8d7ff; background: #eff4ff; color: #3538cd; }
+.button-small, .button-secondary, .button-link { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 7px; background: #fff; color: #344054; box-shadow: none; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.button-small:hover:not(:disabled), .button-secondary:hover:not(:disabled), .button-link:hover { border-color: #9dbcf2; background: #f5f8ff; color: #1d4ed8; box-shadow: none; text-decoration: none; transform: none; }
+.button-link { border-color: #2563eb; background: #2563eb; color: #fff; }
+.button-link:hover { background: #1d4ed8; color: #fff; }
+.search-field { display: flex; min-width: min(320px, 100%); align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #d0d5dd; border-radius: 8px; color: #98a2b3; }
+.search-field input { width: 100%; margin: 0; padding: 9px 0; border: 0; outline: 0; box-shadow: none; font-size: 12px; }
+.search-field input:focus { box-shadow: none; }
+.table-filters { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.table-filters select, .lead-form select, .purchase-form select { width: 100%; min-height: 38px; margin: 0; padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; background: white; color: #344054; font-size: 12px; }
+.table-filters select { width: 170px; }
+.loading-state { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 150px; color: #667085; font-size: 13px; }
+.spinner, .button-spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid #dbe5f4; border-top-color: #2563eb; border-radius: 50%; animation: spin .75s linear infinite; }
+.button-spinner { width: 14px; height: 14px; border-color: rgba(255,255,255,.4); border-top-color: #fff; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.error-message, .notice-message { display: flex; align-items: flex-start; gap: 8px; padding: 11px 13px; border: 1px solid #f2c9c7; border-radius: 8px; background: #fff6f5; color: #b42318; font-size: 12px; line-height: 1.5; }
+.error-message svg, .notice-message svg { flex: 0 0 auto; margin-top: 1px; }
+.notice-message { border-color: #b9d8fa; background: #f2f8ff; color: #175cd3; }
+.empty-state { display: grid; justify-items: center; gap: 8px; padding: 32px 16px; color: #667085; text-align: center; }
+.empty-state > span { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: #f2f4f7; color: #667085; }
+.empty-state strong { color: #344054; font-size: 13px; }
+.empty-state p { margin: 0; font-size: 12px; }
+@media (max-width: 600px) {
+  .panel, .card { padding: 16px; }
+  .table-filters { align-items: stretch; flex-direction: column; }
+  .table-filters select { width: 100%; }
+  .data-table th, .data-table td { padding: 10px; }
+}

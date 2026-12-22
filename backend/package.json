@@ -1,0 +1,29 @@
+{
+  "name": "audit-backend",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env --watch src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "vitest run",
+    "seed": "node --env-file=.env prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "6.2.1",
+    "cheerio": "1.0.0",
+    "cors": "2.8.5",
+    "express": "4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "8.0.0",
+    "ipaddr.js": "2.2.0",
+    "twilio": "^6.4.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "6.2.1",
+    "supertest": "7.0.0",
+    "vitest": "3.2.4"
+  }
+}

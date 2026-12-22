@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+model PaymentWebhook {
+  id              Int      @id @default(autoincrement())
+  fingerprint     String   @unique
+  paymentId       Int?
+  statusId        Int?
+  signatureValid  Boolean  @default(false)
+  processingResult String?
+  receivedAt      DateTime @default(now())
+}
+
+model Activity {
+  id        Int      @id @default(autoincrement())
+  type      String
+  status    String?
+  reference String?
+  mode      String?
+  details   String?
+  createdAt DateTime @default(now())
+}
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+model Audit {
+  id              Int      @id @default(autoincrement())
+  websiteUrl      String
+  finalUrl        String?
+  httpStatus      Int?
+  pageTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  firstH1         String?
+  ogTitle         String?
+  ogDescription   String?
+  auditStatus     String
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  orders          Order[]
+  leads           Lead[]
+  messages        Message[]
+}
+model Lead {
+  id               Int       @id @default(autoincrement())
+  auditId          Int
+  audit            Audit     @relation(fields: [auditId], references: [id])
+  name             String
+  phoneNumber      String
+  whatsappOptIn    Boolean   @default(false)
+  consentTimestamp DateTime?
+  whatsappOptOutAt DateTime?
+  whatsappOptOutSource String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  messages         Message[]
+  orders           Order[]
+  @@index([auditId])
+}
+model Message {
+  id                Int      @id @default(autoincrement())
+  leadId            Int?
+  lead              Lead?    @relation(fields: [leadId], references: [id])
+  auditId           Int?
+  audit             Audit?   @relation(fields: [auditId], references: [id])
+  recipient         String
+  messageTemplate   String
+  messageStatus     String
+  executionMode     String
+  providerMessageId String?
+  messageSid        String?  @unique
+  eventKey          String?  @unique
+  direction         String   @default("OUTBOUND")
+  phoneNumber       String?
+  messageBody       String?
+  provider          String   @default("META_WHATSAPP")
+  statusHistory     WhatsAppMessageStatusHistory[]
+  errorMessage      String?
+  errorCode         String?
+  isMock            Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  @@index([leadId, createdAt])
+  @@index([auditId, createdAt])
+  @@index([phoneNumber])
+  @@index([direction, messageStatus])
+}
+model WhatsAppMessageStatusHistory {
+  id              Int      @id @default(autoincrement())
+  messageId       Int
+  message         Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  status          String
+  occurredAt      DateTime?
+  errorCode       String?
+  errorMessage    String?
+  eventFingerprint String? @unique
+  createdAt       DateTime @default(now())
+  @@index([messageId, occurredAt])
+}
+model WhatsAppWebhookEvent {
+  id                Int      @id @default(autoincrement())
+  fingerprint       String   @unique
+  eventType         String
+  providerMessageId String?
+  messageStatus     String?
+  occurredAt        DateTime?
+  errorCode         String?
+  errorMessage      String?
+  processedAt       DateTime?
+  createdAt         DateTime @default(now())
+  @@index([providerMessageId, processedAt])
+}
+model WhatsAppIntegration {
+  id                        Int      @id @default(1)
+  lastSuccessfulApiRequest  DateTime?
+  updatedAt                 DateTime @updatedAt
+}
+model Order {
+  id          Int       @id @default(autoincrement())
+  auditId     Int
+  audit       Audit     @relation(fields: [auditId], references: [id])
+  leadId      Int?
+  lead        Lead?     @relation(fields: [leadId], references: [id])
+  productName String
+  amount      Int
+  currency    String
+  orderStatus String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  payments    Payment[]
+  paymentCreationLock PaymentCreationLock?
+  @@index([auditId])
+}
+model PaymentCreationLock {
+  orderId   Int      @id
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+model Payment {
+  id                    Int       @id @default(autoincrement())
+  orderId               Int
+  order                 Order     @relation(fields: [orderId], references: [id])
+  provider              String    @default("SKIPCASH")
+  transactionId         String?   @unique
+  providerPaymentId     String?   @unique
+  providerReference     String?   @unique
+  checkoutUrl           String?
+  paymentStatus         String    @default("PENDING")
+  executionMode         String
+  notificationReference String?   @unique
+  providerStatus         String?
+  providerStatusId       Int?
+  paidAt                DateTime?
+  customerName           String?
+  customerEmail          String?
+  customerPhone          String?
+  environment            String?
+  verifiedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  @@index([orderId])
+}

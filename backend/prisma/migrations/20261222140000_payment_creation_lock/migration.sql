@@ -1,0 +1,5 @@
+CREATE TABLE "PaymentCreationLock" (
+  "orderId" INTEGER NOT NULL PRIMARY KEY,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "PaymentCreationLock_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
