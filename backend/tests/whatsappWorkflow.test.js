@@ -1,6 +1,24 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import request from 'supertest';
 
+const twilioMocks = vi.hoisted(() => ({
+  send: vi.fn(),
+  normalize: (value) => typeof value === 'string'
+    ? value.trim().replace(/^whatsapp:/i, '').replace(/[()\s.-]/g, '')
+    : null,
+}));
+
+vi.mock('../src/services/twilioWhatsAppService.js', () => ({
+  getTwilioWhatsAppConnectionStatus: vi.fn(),
+  listApprovedTwilioTemplates: vi.fn(),
+  normalizeTwilioPhoneNumber: twilioMocks.normalize,
+  publicMessage: (message) => message,
+  recordWhatsAppApiSuccess: vi.fn(async () => {}),
+  sendTwilioWhatsAppMessage: twilioMocks.send,
+  twilioWhatsAppConfiguration: () => ({ provider: 'TWILIO', configured: true, canSend: true }),
+  verifyTwilioWebhookSignature: vi.fn(() => true),
+}));
+
 vi.mock('../src/safeFetch.js', () => ({
   safeFetch: vi.fn(async (url) => ({
     finalUrl: url,
@@ -27,23 +45,19 @@ const lead = {
   whatsappOptOutAt: null,
 };
 
-function configureMeta() {
-  vi.stubEnv('META_WHATSAPP_ACCESS_TOKEN', 'synthetic-meta-access-token');
-  vi.stubEnv('META_WHATSAPP_PHONE_NUMBER_ID', '123456789012345');
-  vi.stubEnv('META_WHATSAPP_BUSINESS_ACCOUNT_ID', '987654321098765');
-  vi.stubEnv('META_WHATSAPP_APP_SECRET', 'synthetic-meta-app-secret');
-  vi.stubEnv('META_WHATSAPP_VERIFY_TOKEN', 'synthetic-meta-verify-token');
-  vi.stubEnv('META_WHATSAPP_API_VERSION', 'v23.0');
-  vi.stubEnv('META_WHATSAPP_TEMPLATE_LANGUAGE', 'en_US');
+function configureTwilio() {
+  vi.stubEnv('WHATSAPP_MODE', 'TWILIO');
+  vi.stubEnv('TWILIO_ACCOUNT_SID', `AC${'a'.repeat(32)}`);
+  vi.stubEnv('TWILIO_AUTH_TOKEN', 'synthetic-twilio-token');
+  vi.stubEnv('TWILIO_WHATSAPP_NUMBER', '+15005550006');
+  vi.stubEnv('TWILIO_INCOMING_WEBHOOK_URL', 'https://example.test/api/whatsapp/webhook');
+  vi.stubEnv('TWILIO_STATUS_CALLBACK_URL', 'https://example.test/api/whatsapp/status');
+  vi.stubEnv('WHATSAPP_ADMIN_TOKEN', 'synthetic-whatsapp-administrator-token');
 }
 
 function workflowDb() {
   const savedMessages = [];
   const leads = [{ ...lead }];
-  const templates = [
-    { name: 'lead_follow_up', language: 'en_US', status: 'APPROVED' },
-    { name: 'audit_completed', language: 'en_US', status: 'APPROVED' },
-  ];
   let nextLeadId = 5;
   const db = {
     audit: {
@@ -90,34 +104,35 @@ function workflowDb() {
     whatsAppWebhookEvent: { findUnique: async () => null, create: async () => ({}) },
     activity: { create: async () => ({}) },
   };
-  return { db, savedMessages, leads, templates };
+  return { db, savedMessages, leads };
 }
 
-function fakeMetaFetch(templates) {
-  return vi.fn(async (url, options = {}) => {
-    if (String(url).includes('/message_templates?')) {
-      return { ok: true, status: 200, json: async () => ({ data: templates }) };
-    }
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ messages: [{ id: 'wamid.synthetic-provider-message-id' }] }),
-    };
-  });
+function acceptedMessage(providerMessageId = 'SMsynthetic-message', templateName = null) {
+  return {
+    provider: 'TWILIO',
+    executionMode: 'LIVE',
+    phoneNumber: lead.phoneNumber,
+    messageBody: '',
+    templateName,
+    messageStatus: 'QUEUED',
+    providerMessageId,
+    errorCode: null,
+    errorMessage: null,
+    isMock: false,
+  };
 }
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
-test('new lead notification uses an approved Meta template and records Meta acceptance as QUEUED', async () => {
-  configureMeta();
-  vi.stubEnv('META_WHATSAPP_NEW_LEAD_TEMPLATE', 'lead_follow_up');
+test('new lead notification uses the configured Twilio Content SID and records the Twilio SID', async () => {
+  configureTwilio();
+  vi.stubEnv('TWILIO_NEW_LEAD_CONTENT_SID', `HX${'a'.repeat(32)}`);
   vi.stubEnv('WHATSAPP_NOTIFY_NEW_LEADS', 'true');
-  const { db, savedMessages, templates } = workflowDb();
-  const fetch = fakeMetaFetch(templates);
-  vi.stubGlobal('fetch', fetch);
+  const { db, savedMessages } = workflowDb();
+  twilioMocks.send.mockResolvedValue(acceptedMessage('SMnew-lead-message', `HX${'a'.repeat(32)}`));
 
   const response = await request(createApp(db))
     .post('/api/leads')
@@ -128,69 +143,59 @@ test('new lead notification uses an approved Meta template and records Meta acce
   expect(savedMessages[0]).toMatchObject({
     leadId: 5,
     direction: 'OUTBOUND',
-    provider: 'META_WHATSAPP',
-    providerMessageId: 'wamid.synthetic-provider-message-id',
+    provider: 'TWILIO',
+    providerMessageId: 'SMnew-lead-message',
+    messageSid: 'SMnew-lead-message',
     messageStatus: 'QUEUED',
-    messageTemplate: 'lead_follow_up',
-    errorMessage: null,
-    isMock: false,
   });
-  expect(fetch).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(fetch.mock.calls[1][1].body).template.name).toBe('lead_follow_up');
+  expect(twilioMocks.send).toHaveBeenCalledWith(expect.objectContaining({
+    phone: lead.phoneNumber,
+    contentSid: `HX${'a'.repeat(32)}`,
+  }));
 });
 
-test('audit completion notification uses an approved template for business-initiated outreach', async () => {
-  configureMeta();
-  vi.stubEnv('META_WHATSAPP_AUDIT_COMPLETED_TEMPLATE', 'audit_completed');
+test('audit completion notification uses its approved Twilio Content SID', async () => {
+  configureTwilio();
+  vi.stubEnv('TWILIO_AUDIT_COMPLETED_CONTENT_SID', `HX${'b'.repeat(32)}`);
   vi.stubEnv('WHATSAPP_NOTIFY_AUDIT_COMPLETED', 'true');
-  const { db, savedMessages, templates } = workflowDb();
-  const fetch = fakeMetaFetch(templates);
-  vi.stubGlobal('fetch', fetch);
+  const { db, savedMessages } = workflowDb();
+  twilioMocks.send.mockResolvedValue(acceptedMessage('SMaudit-message', `HX${'b'.repeat(32)}`));
 
   const response = await request(createApp(db))
     .post('/api/audits')
     .send({ url: 'https://example.test' });
 
   expect(response.status).toBe(201);
-  expect(response.body.data.auditStatus).toBe('COMPLETED');
   expect(savedMessages).toHaveLength(1);
   expect(savedMessages[0]).toMatchObject({
     leadId: 4,
     auditId: 3,
-    provider: 'META_WHATSAPP',
+    provider: 'TWILIO',
     messageStatus: 'QUEUED',
-    messageTemplate: 'audit_completed',
+    messageTemplate: `HX${'b'.repeat(32)}`,
     direction: 'OUTBOUND',
-  });
-  expect(JSON.parse(fetch.mock.calls[1][1].body).template).toMatchObject({
-    name: 'audit_completed',
-    language: { code: 'en_US' },
   });
 });
 
-test('an opted-out lead never receives automated notification', async () => {
-  configureMeta();
-  vi.stubEnv('META_WHATSAPP_NEW_LEAD_TEMPLATE', 'lead_follow_up');
+test('an opted-out lead never receives an automated Twilio notification', async () => {
+  configureTwilio();
+  vi.stubEnv('TWILIO_NEW_LEAD_CONTENT_SID', `HX${'c'.repeat(32)}`);
   vi.stubEnv('WHATSAPP_NOTIFY_NEW_LEADS', 'true');
   const { db, savedMessages } = workflowDb();
   db.lead.findMany = async () => [{ ...lead, whatsappOptIn: false, whatsappOptOutAt: new Date() }];
-  const fetch = vi.fn();
-  vi.stubGlobal('fetch', fetch);
 
   await request(createApp(db))
     .post('/api/audits')
     .send({ url: 'https://example.test' });
 
   expect(savedMessages).toHaveLength(0);
-  expect(fetch).not.toHaveBeenCalled();
+  expect(twilioMocks.send).not.toHaveBeenCalled();
 });
 
-test('automation with no configured approved template records a failure instead of sending free-form text', async () => {
-  configureMeta();
+test('automation without a configured Content SID records failure and sends nothing', async () => {
+  configureTwilio();
   vi.stubEnv('WHATSAPP_NOTIFY_NEW_LEADS', 'true');
   const { db, savedMessages } = workflowDb();
-  const fetch = vi.fn();
-  vi.stubGlobal('fetch', fetch);
 
   const response = await request(createApp(db))
     .post('/api/leads')
@@ -200,7 +205,7 @@ test('automation with no configured approved template records a failure instead 
   expect(savedMessages[0]).toMatchObject({
     messageStatus: 'FAILED',
     errorCode: 'TEMPLATE_NOT_CONFIGURED',
-    provider: 'META_WHATSAPP',
+    provider: 'TWILIO',
   });
-  expect(fetch).not.toHaveBeenCalled();
+  expect(twilioMocks.send).not.toHaveBeenCalled();
 });

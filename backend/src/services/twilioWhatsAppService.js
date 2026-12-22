@@ -42,6 +42,7 @@ export function twilioWhatsAppConfiguration(env = process.env) {
   const callbackUrlsConfigured = validCallbackEndpoint(incomingUrl, '/api/whatsapp/webhook')
     && validCallbackEndpoint(statusUrl, '/api/whatsapp/status');
 
+  if (String(env.WHATSAPP_MODE || '').trim().toUpperCase() !== 'TWILIO') invalid.push('WHATSAPP_MODE');
   if (!accountSid) missing.push('TWILIO_ACCOUNT_SID');
   else if (!/^AC[a-f\d]{32}$/i.test(accountSid)) invalid.push('TWILIO_ACCOUNT_SID');
   if (!authToken) missing.push('TWILIO_AUTH_TOKEN');
@@ -54,7 +55,8 @@ export function twilioWhatsAppConfiguration(env = process.env) {
   if (serviceSid && !/^MG[a-f\d]{32}$/i.test(serviceSid)) invalid.push('TWILIO_MESSAGING_SERVICE_SID');
 
   const canSend = Boolean(
-    /^AC[a-f\d]{32}$/i.test(accountSid) && authToken && sender
+    String(env.WHATSAPP_MODE || '').trim().toUpperCase() === 'TWILIO'
+      && /^AC[a-f\d]{32}$/i.test(accountSid) && authToken && sender
       && callbackUrlsConfigured
       && !invalid.includes('TWILIO_ACCOUNT_SID')
       && !invalid.includes('TWILIO_WHATSAPP_NUMBER'),
@@ -71,6 +73,27 @@ export function twilioWhatsAppConfiguration(env = process.env) {
     senderConfigured: Boolean(sender),
     callbackUrlsConfigured,
   };
+}
+
+function maskedAccountSid(value) {
+  const accountSid = String(value || '').trim();
+  return accountSid.length > 8 ? `${accountSid.slice(0, 4)}…${accountSid.slice(-4)}` : null;
+}
+
+export function publicMessage(message) {
+  if (!message) return message;
+  const phoneNumber = message.phoneNumber || message.recipient || '';
+  const masked = typeof phoneNumber === 'string' ? `****${phoneNumber.slice(-4)}` : null;
+  return { ...message, recipient: masked, phoneNumber: masked };
+}
+
+export async function recordWhatsAppApiSuccess(db, at = new Date()) {
+  if (typeof db.whatsAppIntegration?.upsert !== 'function') return;
+  await db.whatsAppIntegration.upsert({
+    where: { id: 1 },
+    create: { id: 1, lastSuccessfulApiRequest: at },
+    update: { lastSuccessfulApiRequest: at },
+  });
 }
 
 function redactSecrets(value, env) {
@@ -239,7 +262,8 @@ export async function getTwilioWhatsAppConnectionStatus({ db, env = process.env,
     return {
       provider: TWILIO_PROVIDER,
       connected: false,
-      phoneNumber: null,
+      accountSid: maskedAccountSid(env.TWILIO_ACCOUNT_SID),
+      phoneNumber: normalizeTwilioPhoneNumber(env.TWILIO_WHATSAPP_NUMBER),
       configuration,
       lastSuccessfulApiRequest: previous?.lastSuccessfulApiRequest || null,
     };
@@ -258,6 +282,7 @@ export async function getTwilioWhatsAppConnectionStatus({ db, env = process.env,
     return {
       provider: TWILIO_PROVIDER,
       connected: Boolean(account?.sid),
+      accountSid: maskedAccountSid(account.sid),
       phoneNumber: normalizeTwilioPhoneNumber(env.TWILIO_WHATSAPP_NUMBER),
       accountStatus: account?.status || null,
       configuration,
@@ -267,6 +292,7 @@ export async function getTwilioWhatsAppConnectionStatus({ db, env = process.env,
     return {
       provider: TWILIO_PROVIDER,
       connected: false,
+      accountSid: maskedAccountSid(env.TWILIO_ACCOUNT_SID),
       phoneNumber: null,
       configuration,
       lastSuccessfulApiRequest: previous?.lastSuccessfulApiRequest || null,

@@ -6,6 +6,7 @@ const twilioMocks = vi.hoisted(() => ({
   verify: vi.fn(),
   status: vi.fn(),
   templates: vi.fn(),
+  recordSuccess: vi.fn(async () => {}),
   normalize: (value) => typeof value === 'string'
     ? value.trim().replace(/^whatsapp:/i, '').replace(/[()\s.-]/g, '')
     : null,
@@ -15,6 +16,8 @@ vi.mock('../src/services/twilioWhatsAppService.js', () => ({
   getTwilioWhatsAppConnectionStatus: twilioMocks.status,
   listApprovedTwilioTemplates: twilioMocks.templates,
   normalizeTwilioPhoneNumber: twilioMocks.normalize,
+  publicMessage: (message) => message,
+  recordWhatsAppApiSuccess: twilioMocks.recordSuccess,
   sendTwilioWhatsAppMessage: twilioMocks.send,
   twilioWhatsAppConfiguration: () => ({
     provider: 'TWILIO',

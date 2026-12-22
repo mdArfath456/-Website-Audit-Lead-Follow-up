@@ -14,9 +14,9 @@ import {
   whatsappConfiguration,
 } from './whatsapp.js';
 import {
-  normalizePhoneNumber,
+  normalizeTwilioPhoneNumber,
   publicMessage,
-} from './services/metaWhatsAppService.js';
+} from './services/twilioWhatsAppService.js';
 
 export function createApp(db) {
 const app = express();
@@ -37,9 +37,7 @@ app.get('/api/health', (_req, res) => {
   const whatsappConfig = whatsappConfiguration();
   return send(res, {
     status: 'up',
-    whatsappMode: whatsappConfig.configured
-      ? whatsappConfig.provider === 'TWILIO' ? 'TWILIO' : 'META'
-      : 'DISCONNECTED',
+    whatsappMode: whatsappConfig.configured ? 'TWILIO' : 'DISCONNECTED',
     skipcashMode: ['live', 'production'].includes(skipCashEnvironment())
       ? 'LIVE'
       : skipCashEnvironment() === 'sandbox' ? 'SANDBOX' : 'SIMULATED',
@@ -95,7 +93,7 @@ app.get('/api/audits/:id', wrap(async (req, res) => {
 
 app.post('/api/leads', wrap(async (req, res) => {
   const { auditId, name, phoneNumber, whatsappOptIn } = req.body || {};
-  const normalizedPhone = normalizePhoneNumber(phoneNumber);
+  const normalizedPhone = normalizeTwilioPhoneNumber(phoneNumber);
   if (!Number.isInteger(auditId) || typeof name !== 'string' || !name.trim() || name.length > 100 || !normalizedPhone)
     throw new FetchError('auditId, name and a phone number like +10000000000 are required', 400);
   const audit = await db.audit.findUnique({ where: { id: auditId } });

@@ -1,6 +1,6 @@
 # Twilio WhatsApp setup
 
-The backend supports `WHATSAPP_MODE=TWILIO` using the official Twilio Node.js SDK. The existing Meta integration remains available with `WHATSAPP_MODE=META`; Meta environment variables are retained and are not used by the Twilio provider.
+The backend uses Twilio WhatsApp exclusively through the official Twilio Node.js SDK. Set `WHATSAPP_MODE=TWILIO`.
 
 ## Configure backend environment
 
@@ -28,7 +28,7 @@ TWILIO_NEW_LEAD_CONTENT_SID=HX...
 TWILIO_AUDIT_COMPLETED_CONTENT_SID=HX...
 ```
 
-Keep the existing Meta variables unchanged. To switch back, set `WHATSAPP_MODE=META`.
+The backend validates these required settings when it starts and reports missing or invalid variable names without printing secret values. Never expose the Auth Token in frontend configuration.
 
 ## Configure Twilio Sandbox or sender
 
@@ -39,7 +39,14 @@ Keep the existing Meta variables unchanged. To switch back, set `WHATSAPP_MODE=M
 5. Add the test recipient to the Sandbox using Twilio's join instructions. Sandbox messages can only be sent to joined participants.
 6. Twilio signs both callbacks. The backend validates `X-Twilio-Signature` with the account auth token and the configured full URL; unsigned or incorrectly signed callbacks are rejected.
 
-For local development, expose the backend through a temporary HTTPS tunnel and use the exact tunnel URLs in Twilio and the environment. Do not expose the auth token in tunnel logs or screenshots.
+For local development, run `ngrok http 5000` to expose the backend through a temporary HTTPS tunnel. If ngrok returns `https://example.ngrok-free.app`, set:
+
+```dotenv
+TWILIO_INCOMING_WEBHOOK_URL=https://example.ngrok-free.app/api/whatsapp/webhook
+TWILIO_STATUS_CALLBACK_URL=https://example.ngrok-free.app/api/whatsapp/status
+```
+
+In Twilio Sandbox Settings, set the **When a message comes in** URL to `https://example.ngrok-free.app/api/whatsapp/webhook` using `POST`. Outgoing status callbacks use the configured `/api/whatsapp/status` URL. Substitute your actual tunnel host; do not commit a temporary URL. Do not expose the auth token in tunnel logs or screenshots.
 
 ## Sending messages and templates
 
@@ -60,6 +67,8 @@ npm run dev
 In the existing Leads page, enter the backend `WHATSAPP_ADMIN_TOKEN` and check the connection, approved templates, and message history. The integration checks the Twilio account through the backend; it never returns the auth token. Use an opted-in test lead and a Sandbox-joined recipient for any manual send. Do not use a real customer number without documented consent.
 
 Automated tests mock Twilio API calls and use synthetic credentials. They do not send messages.
+
+A Twilio Trial account may authenticate successfully while denying Content API access. If template listing returns Twilio error 20003/401, upgrade the account or use a template configuration that Twilio allows for the account before testing out-of-window business-initiated messages.
 
 ## Troubleshooting HTTP 422
 

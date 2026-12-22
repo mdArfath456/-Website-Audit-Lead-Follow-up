@@ -5,8 +5,8 @@
 - Frontend: React 18, Vite 6, React Router.
 - Backend: Node.js 20+, Express 4, ES modules.
 - Database: SQLite with Prisma 6.2.
-- Integrations: WhatsApp Cloud API and SkipCash Sandbox.
-- Local WhatsApp state: disconnected until Meta credentials are configured; automated tests mock Graph API calls. SkipCash remains configured separately.
+- Integrations: Twilio WhatsApp and SkipCash Sandbox.
+- WhatsApp uses the Twilio Node.js SDK; automated tests mock Twilio API calls. SkipCash remains configured separately.
 
 ## 2. Requirement traceability and test results
 
@@ -16,8 +16,8 @@
 | Audit history/detail | GET /api/audits and /api/audits/:id | PASS runtime probe |
 | Lead/consent | POST /api/leads, consent timestamp | PASS |
 | Lead detail | GET /api/leads/:id | PASS |
-| Meta WhatsApp send and templates | POST /api/whatsapp/send | PASS mocked API and consent tests |
-| Meta signed inbound/status webhooks | GET/POST /api/whatsapp/webhook | PASS signature, opt-out, status and idempotency tests |
+| Twilio WhatsApp send and templates | POST /api/whatsapp/send | PASS mocked API and consent tests |
+| Twilio signed inbound/status webhooks | POST /api/whatsapp/webhook and /api/whatsapp/status | PASS signature, opt-out, status and idempotency tests |
 | WhatsApp history | GET /api/whatsapp/messages | PASS; protected by admin token |
 | Extended Audit orders | POST/GET /api/orders | PASS |
 | Fixed price | Server-side EXTENDED_AUDIT_PRICE | PASS |
@@ -39,9 +39,8 @@
 - **Activity status:** payment activity reported PENDING and SIMULATED even for later statuses or LIVE mode. Activity now uses the persisted payment status and execution mode.
 - **Hard-coded frontend price:** AuditDetail displayed QAR 10.00 regardless of environment configuration. It now reads the backend health configuration.
 - **Local secret exposure:** a previously pasted WhatsApp access token remained in backend/.env. It was removed, and mock mode was restored.
-- **Legacy WhatsApp provider:** Twilio service/dependency and setup instructions were replaced with Meta Cloud API configuration, signed webhooks, approved-template checks, consent-aware sending, and status history.
-- **Early provider status race:** a Meta status webhook may arrive before the send response is persisted. Early events are now retained and reconciled after the provider message ID is stored.
-- **Consent display and management:** the Leads page now exposes Meta connection readiness, approved templates, manual consented sending, inbound messages, and delivery status without displaying provider credentials.
+- **WhatsApp status race:** a status webhook may arrive before the send response is persisted. Early events are retained and reconciled after the provider message ID is stored.
+- **Consent display and management:** the Leads page exposes Twilio connection readiness, approved Content templates, manual consented sending, inbound messages, and delivery status without displaying provider credentials.
 
 ## 4. Automated test results
 
@@ -69,7 +68,7 @@ Passed against http://localhost:5001:
 - PASS: private redirect destination rejected.
 - PASS: metadata fields show null/Missing without invented values.
 - PASS: WhatsApp sending blocked by backend consent enforcement; outbound messaging is blocked for leads without active explicit consent.
-- PASS: Meta webhook signatures are checked against the exact raw body; duplicate inbound and status events are idempotent.
+- PASS: Twilio webhook signatures are checked with the official request validator; duplicate inbound and status events are idempotent.
 - PASS: inbound STOP/UNSUBSCRIBE events persist opt-out timestamps and block later sends.
 - PASS: statuses can arrive before provider-ID persistence and are reconciled without losing the event.
 - PASS: fixed backend price ignores client-supplied order price/currency.
@@ -79,14 +78,14 @@ Passed against http://localhost:5001:
 
 ## 7. External integration status
 
-- WhatsApp: unit/workflow behavior is tested with mocked Meta responses. Live Cloud API connectivity, actual send/receive, and delivery confirmation are BLOCKED without valid Meta credentials, a permitted recipient, and a public HTTPS webhook.
+- WhatsApp: unit/workflow behavior is tested with mocked Twilio responses. Live template listing returned Twilio error 20003/401 because Content API is unavailable on the trial account. No real message was sent; live delivery, inbound callback, and status confirmation remain unverified.
 - SkipCash: mock payment state transitions and signature/webhook fixtures are testable. Genuine Sandbox transactions are BLOCKED without organizer merchant credentials.
 - No real payment or real WhatsApp message was made.
 
 ## 8. Remaining known limitations
 
 - Live provider delivery cannot be verified.
-- Live Meta API and webhook behavior have not been verified; local tests do not establish live delivery.
+- Live message delivery and webhook behavior have not been verified; local tests do not establish live delivery.
 - Database persistence tests use the existing Vitest fakes plus a real SQLite runtime seed; not an isolated test database in every suite.
 - Remote GitHub Actions execution was not observed; CI configuration is present and local commands pass.
 - Desktop/mobile browser automation was not run; responsive layout uses existing CSS and should be reviewed manually.
@@ -95,4 +94,4 @@ Passed against http://localhost:5001:
 
 **NOT PRODUCTION READY**
 
-Local implementation checks pass, but genuine Meta API connectivity, message delivery, inbound webhook reception, and status confirmation are unverified. Do not treat provider acceptance or mocked responses as delivery. See [WHATSAPP_META_QA_REPORT.md](./WHATSAPP_META_QA_REPORT.md) for the detailed test matrix and blockers.
+Local implementation checks pass, and the Twilio account API authenticated, but template listing is unavailable on the trial account. Actual message delivery, inbound webhook reception, and status confirmation remain unverified. Do not treat provider acceptance or mocked responses as delivery. See [WHATSAPP_TWILIO_SETUP.md](../WHATSAPP_TWILIO_SETUP.md) for configuration and test requirements.

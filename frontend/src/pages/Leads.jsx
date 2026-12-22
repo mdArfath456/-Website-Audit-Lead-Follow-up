@@ -88,7 +88,7 @@ export default function Leads() {
           parameters: templateParameters.split('\n').map((value) => value.trim()).filter(Boolean),
         };
       const result = await api('/whatsapp/send', body);
-      setNotice(`${result.messageStatus}: ${connection?.provider === 'TWILIO' ? 'Twilio' : 'Meta'} accepted the message. Delivery requires a status webhook.`);
+      setNotice(`${result.messageStatus}: Twilio accepted the message. Delivery requires a status webhook.`);
       setDraftMessage('');
       await load();
     } catch (e) { setError(e.message); }
@@ -97,7 +97,7 @@ export default function Leads() {
 
   if (loading) return <LoadingSpinner label="Loading leads…" />;
   const latestMessage = new Map();
-  const providerName = connection?.provider === 'TWILIO' ? 'Twilio' : 'Meta';
+  const providerName = 'Twilio';
   messages.forEach((message) => { if (!latestMessage.has(message.leadId)) latestMessage.set(message.leadId, message); });
   return (
     <div className="page-stack">
@@ -119,16 +119,20 @@ export default function Leads() {
         <p className="form-hint">The backend administrator token is kept in this browser tab and sent only with WhatsApp API requests.</p>
       </section>
       <section className="panel">
-        <div className="panel-heading"><div><h2><MessageCircle size={19} /> {providerName} WhatsApp connection</h2><p>Connection checks run through the backend. Credentials are never returned.</p></div></div>
+        <div className="panel-heading"><div><h2><MessageCircle size={19} /> {providerName} WhatsApp settings</h2><p>Connection checks run through the backend. The Auth Token is never returned.</p></div></div>
         {!adminToken ? <p className="muted">Enter the backend admin token to check {providerName} connectivity.</p> : (
           <>
             <p><StatusBadge status={connection?.connected ? 'connected' : 'disconnected'}>{connection?.connected ? 'Connected' : 'Disconnected'}</StatusBadge></p>
-            <p>Configured business phone: <strong>{connection?.phoneNumber || (connection?.configuration?.senderConfigured || connection?.configuration?.phoneNumberIdConfigured ? 'Configured; display number unavailable' : 'Not configured')}</strong></p>
-            {connection?.verifiedName && <p>Business name: {connection.verifiedName}</p>}
+            <p>Configured WhatsApp sender: <strong>{connection?.phoneNumber || (connection?.configuration?.senderConfigured ? 'Configured; display number unavailable' : 'Not configured')}</strong></p>
+            <p>Twilio Account SID: <strong>{connection?.accountSid || 'Not configured'}</strong></p>
+            <p>Integration mode: <strong>{connection?.provider || 'TWILIO'}</strong></p>
+            <p>Webhook configuration: <StatusBadge status={connection?.configuration?.canReceiveWebhooks ? 'configured' : 'disconnected'}>{connection?.configuration?.canReceiveWebhooks ? 'Configured' : 'Incomplete'}</StatusBadge></p>
+            <p>Configuration status: <StatusBadge status={connection?.configuration?.configured ? 'configured' : 'disconnected'}>{connection?.configuration?.configured ? 'Valid' : 'Configuration error'}</StatusBadge></p>
             {connection?.configuration?.missing?.length > 0 && <p className="form-hint">Missing backend settings: {connection.configuration.missing.join(', ')}</p>}
             {connection?.configuration?.invalid?.length > 0 && <p className="form-hint">Invalid backend settings: {connection.configuration.invalid.join(', ')}</p>}
             <p className="form-hint">Last successful API request: {connection?.lastSuccessfulApiRequest ? new Date(connection.lastSuccessfulApiRequest).toLocaleString() : 'Not yet recorded'}</p>
             {connection?.error && <ErrorMessage>{connection.error}</ErrorMessage>}
+            <p className="form-hint">Local webhook testing requires a public HTTPS tunnel, such as ngrok. Configure the generated URLs as the backend webhook URLs and in Twilio Sandbox Settings; do not hardcode a tunnel address.</p>
           </>
         )}
       </section>
@@ -166,15 +170,12 @@ export default function Leads() {
             <label>Message<textarea required maxLength="1600" rows="4" value={draftMessage} onChange={(event) => setDraftMessage(event.target.value)} placeholder="Write a message for the selected lead" /></label>
           ) : (
             <>
-              <label>Approved {providerName} template
+              <label>Approved {providerName} Content template
                 <select required value={selectedTemplate} onChange={(event) => setSelectedTemplate(event.target.value)}>
                   <option value="">Select an approved template</option>
                   {templates.map((template) => (
-                    <option
-                      key={`${template.sid || template.name}|${template.language || ''}`}
-                      value={`${template.sid || template.name}|${template.language || ''}`}
-                    >
-                      {template.name} · {template.language || template.sid}
+                    <option key={template.sid} value={`${template.sid}|`}>
+                      {template.name} · {template.sid}
                     </option>
                   ))}
                 </select>
@@ -236,7 +237,7 @@ export default function Leads() {
         )}
       </section>
       <section className="panel">
-        <div className="panel-heading"><div><h2>Incoming WhatsApp messages</h2><p>Inbound messages are stored only after {providerName} webhook signature verification.</p></div></div>
+        <div className="panel-heading"><div><h2>Incoming WhatsApp messages</h2><p>Inbound messages are stored only after Twilio webhook signature verification.</p></div></div>
         <DataTable
           rows={messages.filter((message) => message.direction === 'INBOUND')}
           emptyTitle="No incoming messages"

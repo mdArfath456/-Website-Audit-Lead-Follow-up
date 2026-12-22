@@ -2,6 +2,7 @@ import twilio from 'twilio';
 import { expect, test } from 'vitest';
 import {
   normalizeTwilioPhoneNumber,
+  getTwilioWhatsAppConnectionStatus,
   sendTwilioWhatsAppMessage,
   twilioWhatsAppConfiguration,
   verifyTwilioWebhookSignature,
@@ -10,6 +11,7 @@ import {
 const authToken = 'synthetic-twilio-auth-token';
 const contentSid = `HX${'a'.repeat(32)}`;
 const env = {
+  WHATSAPP_MODE: 'TWILIO',
   TWILIO_ACCOUNT_SID: `AC${'b'.repeat(32)}`,
   TWILIO_AUTH_TOKEN: authToken,
   TWILIO_WHATSAPP_NUMBER: '+15005550006',
@@ -45,6 +47,30 @@ test('does not make API requests when Twilio credentials are missing', async () 
     client: { messages: { create } },
   });
   expect(result).toMatchObject({ messageStatus: 'FAILED', errorCode: 'CONFIGURATION', httpStatus: 503 });
+});
+
+test('reports Twilio connectivity with a masked Account SID only', async () => {
+  const accountSid = env.TWILIO_ACCOUNT_SID;
+  const db = {
+    whatsAppIntegration: {
+      findUnique: async () => ({ id: 1, lastSuccessfulApiRequest: null }),
+      upsert: async () => ({}),
+    },
+  };
+  const status = await getTwilioWhatsAppConnectionStatus({
+    env,
+    db,
+    client: { api: { accounts: () => ({ fetch: async () => ({ sid: accountSid, status: 'active' }) }) } },
+  });
+
+  expect(status).toMatchObject({
+    provider: 'TWILIO',
+    connected: true,
+    accountSid: `${accountSid.slice(0, 4)}…${accountSid.slice(-4)}`,
+    phoneNumber: env.TWILIO_WHATSAPP_NUMBER,
+    configuration: { configured: true },
+  });
+  expect(JSON.stringify(status)).not.toContain(accountSid);
 });
 
 test('sends an E.164 WhatsApp message and records Twilio acceptance without claiming delivery', async () => {

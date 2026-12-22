@@ -24,22 +24,22 @@ The React dashboard includes an overview, website audit form, searchable audit h
 HTTP/S only; every resolved IP must be public; the connection is pinned to the checked IP; max 5 redirects; 9s per request; 2 MB; HTML only. WhatsApp send actions are rate limited and require the backend `WHATSAPP_ADMIN_TOKEN`. This application does not provide general user login; do not expose its other administrative APIs publicly.
 Other audit limits: no compressed responses, non-UTF-8 pages may decode wrongly, DNS lookup time is outside the timeout.
 
-## Meta WhatsApp Cloud API
+## Twilio WhatsApp
 
-See [WHATSAPP_META_SETUP.md](./WHATSAPP_META_SETUP.md) for Meta app setup, credentials, webhook registration, templates, and testing. The current validation and live-test blockers are in [docs/WHATSAPP_META_QA_REPORT.md](./docs/WHATSAPP_META_QA_REPORT.md). Meta credentials belong only in `backend/.env`; never place them in Vite variables or frontend code.
+See [WHATSAPP_TWILIO_SETUP.md](./WHATSAPP_TWILIO_SETUP.md) for Twilio credentials, Sandbox setup, approved Content templates, webhook URLs, and local testing. Twilio credentials belong only in `backend/.env`; never place them in Vite variables or frontend code.
 
-The backend sends through Meta's Graph API. A successful send response is stored as `QUEUED`, not as delivered. Signed Meta webhook updates advance messages through `SENT`, `DELIVERED`, `READ`, or `FAILED`. Incoming messages and status events are verified with `X-Hub-Signature-256` over the raw body and deduplicated.
+The backend sends through the official Twilio Node.js SDK. A successful send response is stored as `QUEUED`, not as delivered. Signed Twilio callbacks update messages through `SENT`, `DELIVERED`, `READ`, `FAILED`, or `UNDELIVERED`. Inbound messages and status callbacks are validated with Twilio's request validator and deduplicated.
 
 All management APIs require `Authorization: Bearer <WHATSAPP_ADMIN_TOKEN>`. The frontend keeps that administrative token in tab-scoped session storage and sends it only to WhatsApp APIs. Outbound messages require a saved lead with explicit, current WhatsApp consent. `STOP` and `UNSUBSCRIBE` inbound messages record opt-out and block later sends. Free-form text is limited to the 24-hour customer-service window; outside it, use an approved template.
 
-- `GET /api/whatsapp/health` — check Graph API connectivity and configuration without exposing credentials.
-- `GET /api/whatsapp/templates` — retrieve Meta-approved templates.
-- `POST /api/whatsapp/send` — send `{ "leadId": 1, "message": "..." }` or `{ "leadId": 1, "templateName": "approved_template", "languageCode": "en_US", "parameters": ["..."] }`.
+- `GET /api/whatsapp/health` — check Twilio connectivity and configuration without exposing credentials.
+- `GET /api/whatsapp/templates` — retrieve Twilio WhatsApp-approved Content templates.
+- `POST /api/whatsapp/send` — send `{ "leadId": 1, "message": "..." }` or `{ "leadId": 1, "templateName": "HX...", "parameters": ["..."] }`.
 - `POST /api/whatsapp/lead/:leadId/notify` and `/follow-up` — consent-checked lead outreach.
 - `GET /api/whatsapp/messages` and `/lead/:leadId/messages` — view stored history and status.
-- `GET /api/whatsapp/webhook` — Meta subscription verification; `POST /api/whatsapp/webhook` — signed inbound messages and delivery/read/failure notifications.
+- `POST /api/whatsapp/webhook` — signed inbound messages; `POST /api/whatsapp/status` — signed delivery/read/failure notifications.
 
-Automated tests mock Graph API calls and never send real messages. Live delivery requires valid Meta credentials, a publicly reachable HTTPS webhook, a recipient that can receive messages, and an actual Meta status webhook.
+Automated tests mock Twilio API calls and never send real messages. Live delivery requires valid Twilio credentials, a publicly reachable HTTPS webhook, a Sandbox-joined/eligible recipient, and an actual Twilio status callback.
 
 ## Milestone 2: WhatsApp and UI
     cd frontend
@@ -71,7 +71,7 @@ SkipCash is not tested against the real sandbox; WhatsApp live delivery is not t
 - [x] Redirect DNS addresses rechecked
 - [x] Durable SQLite audit, lead, message and order records
 - [x] Lead consent before WhatsApp follow-up
-- [x] Meta WhatsApp Cloud API service and signed webhook integration
+- [x] Twilio WhatsApp service and signed webhooks
 - [x] Fixed server-controlled Extended Audit price
 - [x] Clearly labeled simulated SkipCash adapter
 - [x] Real SkipCash Sandbox service module retained for supplied credentials
@@ -79,11 +79,11 @@ SkipCash is not tested against the real sandbox; WhatsApp live delivery is not t
 - [x] LinkedIn and WhatsApp drafts with audience, CTA and metric
 - [x] Activity/history view
 - [x] Pull-request CI for backend tests and frontend build
-- [ ] Live WhatsApp delivery (requires Meta credentials and a reachable webhook)
+- [ ] Live WhatsApp delivery (requires Twilio credentials and a reachable webhook)
 - [ ] Real SkipCash Sandbox checkout (organizer credentials required)
 
 ## Mock versus live behavior
-The default local WhatsApp configuration is disconnected until Meta credentials are configured; automated tests mock provider calls. `SKIPCASH_MODE=SIMULATED` avoids external payment requests. Live modes require credentials in backend environment variables only. A WhatsApp API acceptance is never presented as an actual delivery, and a simulated payment is never presented as a real SkipCash payment.
+The local WhatsApp configuration is disconnected until Twilio credentials and public webhook URLs are configured; automated tests mock provider calls. `SKIPCASH_MODE=SIMULATED` avoids external payment requests. Live modes require credentials in backend environment variables only. A WhatsApp API acceptance is never presented as an actual delivery, and a simulated payment is never presented as a real SkipCash payment.
 
 ## Deployment (not done)
 Netlify: base frontend, publish dist, set VITE_API_URL, add an SPA redirect. Render: persistent disk, DATABASE_URL on that disk, run prisma migrate deploy at start, set FRONTEND_URL. There is no user login, so do not expose this publicly as it is.

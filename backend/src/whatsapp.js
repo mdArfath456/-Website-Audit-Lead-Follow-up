@@ -4,23 +4,11 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { FetchError } from './safeFetch.js';
 import {
-  getWhatsAppConnectionStatus as getMetaWhatsAppConnectionStatus,
-  listApprovedWhatsAppTemplates as listMetaApprovedWhatsAppTemplates,
-  normalizeMetaPhoneNumber,
-  normalizePhoneNumber,
-  publicMessage,
-  recordWhatsAppApiSuccess,
-  sendAuditCompletedNotification as sendMetaAuditCompletedNotification,
-  sendFollowUpMessage as sendMetaFollowUpMessage,
-  sendLeadNotification as sendMetaLeadNotification,
-  sendWhatsAppMessage as sendMetaWhatsAppMessage,
-  verifyMetaWebhookSignature,
-  whatsappConfiguration as metaWhatsAppConfiguration,
-} from './services/metaWhatsAppService.js';
-import {
   getTwilioWhatsAppConnectionStatus,
   listApprovedTwilioTemplates,
   normalizeTwilioPhoneNumber,
+  publicMessage,
+  recordWhatsAppApiSuccess,
   sendTwilioWhatsAppMessage,
   twilioWhatsAppConfiguration,
   verifyTwilioWebhookSignature,
@@ -32,98 +20,65 @@ const customerServiceWindowMs = 24 * 60 * 60 * 1000;
 
 const digest = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const safeText = (value, limit = 500) => String(value || '').replace(/[\r\n\t]+/g, ' ').slice(0, limit);
-const activeWhatsAppMode = (env = process.env) => String(env.WHATSAPP_MODE || 'META').trim().toUpperCase();
-const isTwilioProvider = () => activeWhatsAppMode() === 'TWILIO';
-const isMetaProvider = () => activeWhatsAppMode() === 'META';
-const whatsappProvider = () => isTwilioProvider() ? 'TWILIO' : isMetaProvider() ? 'META_WHATSAPP' : 'UNKNOWN';
-
-function activeWhatsAppConfiguration(env = process.env) {
-  const mode = activeWhatsAppMode(env);
-  if (mode === 'TWILIO') return twilioWhatsAppConfiguration(env);
-  if (mode === 'META') return metaWhatsAppConfiguration(env);
-  return {
-    provider: 'UNKNOWN',
-    configured: false,
-    canSend: false,
-    canReceiveWebhooks: false,
-    canManageTemplates: false,
-    missing: [],
-    invalid: ['WHATSAPP_MODE'],
-  };
-}
+const whatsappProvider = () => 'TWILIO';
+const whatsappConfiguration = twilioWhatsAppConfiguration;
 
 function contentVariablesFromParameters(parameters = []) {
   return Object.fromEntries(parameters.map((value, index) => [String(index + 1), value]));
-}
-
-function sendWhatsAppMessage(options) {
-  if (isTwilioProvider()) {
-    return sendTwilioWhatsAppMessage({
-      ...options,
-      contentSid: options.templateName,
-      contentVariables: options.templateName ? contentVariablesFromParameters(options.parameters || []) : undefined,
-    });
-  }
-  if (isMetaProvider()) return sendMetaWhatsAppMessage(options);
-  return failedAttempt(options?.phone || null, options?.message || '', 'CONFIGURATION', 'WHATSAPP_MODE must be META or TWILIO');
-}
-
-async function sendLeadNotification(options) {
-  if (isTwilioProvider()) {
-    const contentSid = String(process.env.TWILIO_NEW_LEAD_CONTENT_SID || '').trim();
-    if (!contentSid) {
-      return failedAttempt(
-        options?.lead?.phoneNumber || null,
-        '',
-        'TEMPLATE_NOT_CONFIGURED',
-        'Configure an approved Twilio Content SID before enabling automated new-lead notifications',
-      );
-    }
-    return sendWhatsAppMessage({ phone: options.lead.phoneNumber, templateName: contentSid, parameters: [options.lead.name] });
-  }
-  if (isMetaProvider()) return sendMetaLeadNotification(options);
-  return failedAttempt(options?.lead?.phoneNumber || null, '', 'CONFIGURATION', 'WHATSAPP_MODE must be META or TWILIO');
-}
-
-async function sendAuditCompletedNotification(options) {
-  if (isTwilioProvider()) {
-    const contentSid = String(process.env.TWILIO_AUDIT_COMPLETED_CONTENT_SID || '').trim();
-    if (!contentSid) {
-      return failedAttempt(
-        options?.lead?.phoneNumber || null,
-        '',
-        'TEMPLATE_NOT_CONFIGURED',
-        'Configure an approved Twilio Content SID before enabling audit-completion notifications',
-      );
-    }
-    return sendWhatsAppMessage({
-      phone: options.lead.phoneNumber,
-      templateName: contentSid,
-      parameters: [options.lead.name, options.audit?.websiteUrl || 'your website'],
-    });
-  }
-  if (isMetaProvider()) return sendMetaAuditCompletedNotification(options);
-  return failedAttempt(options?.lead?.phoneNumber || null, '', 'CONFIGURATION', 'WHATSAPP_MODE must be META or TWILIO');
-}
-
-async function sendFollowUpMessage(options) {
-  if (isTwilioProvider()) {
-    if (!validatedLead(options?.lead)) {
-      return failedAttempt(options?.lead?.phoneNumber || null, options?.message || '', 'CONSENT_REQUIRED', 'Lead does not have current, explicit WhatsApp consent');
-    }
-    if (!options.templateName && !options.customerServiceWindowOpen) {
-      return failedAttempt(options.lead.phoneNumber, options.message || '', 'TEMPLATE_REQUIRED', 'An approved template is required outside the 24-hour customer service window');
-    }
-    return sendWhatsAppMessage({ ...options, contentSid: options.templateName });
-  }
-  if (isMetaProvider()) return sendMetaFollowUpMessage(options);
-  return failedAttempt(options?.lead?.phoneNumber || null, options?.message || '', 'CONFIGURATION', 'WHATSAPP_MODE must be META or TWILIO');
 }
 
 function constantTimeEqual(left, right) {
   const leftBuffer = Buffer.from(String(left || ''));
   const rightBuffer = Buffer.from(String(right || ''));
   return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function sendWhatsAppMessage(options) {
+  return sendTwilioWhatsAppMessage({
+    ...options,
+    contentSid: options.templateName,
+    contentVariables: options.templateName ? contentVariablesFromParameters(options.parameters || []) : undefined,
+  });
+}
+
+async function sendLeadNotification(options) {
+  const contentSid = String(process.env.TWILIO_NEW_LEAD_CONTENT_SID || '').trim();
+  if (!contentSid) {
+    return failedAttempt(
+      options?.lead?.phoneNumber || null,
+      '',
+      'TEMPLATE_NOT_CONFIGURED',
+      'Configure an approved Twilio Content SID before enabling automated new-lead notifications',
+    );
+  }
+  return sendWhatsAppMessage({ phone: options.lead.phoneNumber, templateName: contentSid, parameters: [options.lead.name] });
+}
+
+async function sendAuditCompletedNotification(options) {
+  const contentSid = String(process.env.TWILIO_AUDIT_COMPLETED_CONTENT_SID || '').trim();
+  if (!contentSid) {
+    return failedAttempt(
+      options?.lead?.phoneNumber || null,
+      '',
+      'TEMPLATE_NOT_CONFIGURED',
+      'Configure an approved Twilio Content SID before enabling audit-completion notifications',
+    );
+  }
+  return sendWhatsAppMessage({
+    phone: options.lead.phoneNumber,
+    templateName: contentSid,
+    parameters: [options.lead.name, options.audit?.websiteUrl || 'your website'],
+  });
+}
+
+async function sendFollowUpMessage(options) {
+  if (!validatedLead(options?.lead)) {
+    return failedAttempt(options?.lead?.phoneNumber || null, options?.message || '', 'CONSENT_REQUIRED', 'Lead does not have current, explicit WhatsApp consent');
+  }
+  if (!options.templateName && !options.customerServiceWindowOpen) {
+    return failedAttempt(options.lead.phoneNumber, options.message || '', 'TEMPLATE_REQUIRED', 'An approved template is required outside the 24-hour customer service window');
+  }
+  return sendWhatsAppMessage({ ...options, contentSid: options.templateName });
 }
 
 function getAdminMiddleware() {
@@ -193,9 +148,7 @@ async function createOrReadWebhookEvent(tx, data) {
 async function processInboundMessage(db, incoming) {
   const messageId = incoming.id;
   const occurredAt = providerTimestamp(incoming.timestamp);
-  const phoneNumber = isTwilioProvider()
-    ? normalizeTwilioPhoneNumber(incoming.from)
-    : normalizeMetaPhoneNumber(incoming.from);
+  const phoneNumber = normalizeTwilioPhoneNumber(incoming.from);
   const body = typeof incoming.text?.body === 'string'
     ? safeText(incoming.text.body, 4096)
     : `[${safeText(incoming.type || 'unsupported', 40)} message]`;
@@ -265,16 +218,6 @@ async function processInboundMessage(db, incoming) {
   });
 }
 
-function statusDetails(status) {
-  const firstError = Array.isArray(status.errors) ? status.errors[0] : null;
-  return {
-    errorCode: firstError?.code == null ? null : String(firstError.code).slice(0, 64),
-    errorMessage: firstError
-      ? safeText(firstError.title || firstError.message || firstError.error_data?.details || 'Meta reported a message failure')
-      : null,
-  };
-}
-
 async function applyStatusEvent(tx, event, message) {
   const nextStatus = event.messageStatus;
   if (message.direction === 'INBOUND') {
@@ -304,30 +247,6 @@ async function applyStatusEvent(tx, event, message) {
   });
   await tx.whatsAppWebhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date() } });
   return { duplicate: false, pending: false, changed: changedStatus, messageId: message.id };
-}
-
-async function processStatusUpdate(db, status) {
-  const messageId = status.id;
-  const nextStatus = status.status.toUpperCase();
-  const occurredAt = providerTimestamp(status.timestamp);
-  const { errorCode, errorMessage } = statusDetails(status);
-  const eventFingerprint = webhookFingerprint('STATUS', messageId, nextStatus, status.timestamp, errorCode || '');
-  return transaction(db, async (tx) => {
-    const event = await createOrReadWebhookEvent(tx, {
-      fingerprint: eventFingerprint,
-      eventType: 'STATUS',
-      providerMessageId: messageId,
-      messageStatus: nextStatus,
-      occurredAt,
-      errorCode,
-      errorMessage,
-      processedAt: null,
-    });
-    if (event.processedAt) return { duplicate: true, pending: false };
-    const message = await tx.message.findUnique({ where: { messageSid: messageId } });
-    if (!message) return { duplicate: false, pending: true };
-    return applyStatusEvent(tx, event, message);
-  });
 }
 
 function twilioStatusDetails(status) {
@@ -385,48 +304,6 @@ async function reconcilePendingStatusEvents(db, providerMessageId) {
     }
   }
 }
-
-function parseWebhookBody(rawBody) {
-  let payload;
-  try {
-    payload = JSON.parse(rawBody.toString('utf8'));
-  } catch {
-    throw new FetchError('Invalid WhatsApp webhook JSON', 400);
-  }
-  const schema = z.object({
-    object: z.literal('whatsapp_business_account'),
-    entry: z.array(z.object({
-      id: z.string().min(1).max(128),
-      changes: z.array(z.object({
-        field: z.string().min(1).max(128),
-        value: z.record(z.string(), z.unknown()),
-      })),
-    })).min(1),
-  });
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw new FetchError('Invalid WhatsApp webhook payload', 400);
-  return parsed.data;
-}
-
-const incomingSchema = z.object({
-  id: z.string().min(1).max(512),
-  from: z.string().min(1).max(64),
-  timestamp: z.string().regex(/^\d{1,12}$/),
-  type: z.string().min(1).max(40),
-  text: z.object({ body: z.string().max(4096) }).optional(),
-});
-const statusSchema = z.object({
-  id: z.string().min(1).max(512),
-  status: z.string().transform((value) => value.toUpperCase()).pipe(z.enum(['SENT', 'DELIVERED', 'READ', 'FAILED'])),
-  timestamp: z.string().regex(/^\d{1,12}$/),
-  recipient_id: z.string().max(64).optional(),
-  errors: z.array(z.object({
-    code: z.union([z.number(), z.string()]).optional(),
-    title: z.string().max(500).optional(),
-    message: z.string().max(500).optional(),
-    error_data: z.object({ details: z.string().max(500).optional() }).optional(),
-  }).passthrough()).optional(),
-});
 
 const twilioInboundSchema = z.object({
   MessageSid: z.string().min(1).max(64).optional(),
@@ -531,98 +408,7 @@ function addTwilioWebhookRoutes(app, db, { send, wrap }) {
 }
 
 export function addWhatsAppWebhookRoutes(app, db, { send, wrap }) {
-  if (isTwilioProvider()) {
-    addTwilioWebhookRoutes(app, db, { send, wrap });
-    return;
-  }
-  if (!isMetaProvider()) {
-    const rejectInvalidMode = (_req, _res, next) => next(new FetchError('WHATSAPP_MODE must be META or TWILIO', 503));
-    app.get('/api/whatsapp/webhook', rejectInvalidMode);
-    app.post('/api/whatsapp/webhook', rejectInvalidMode);
-    return;
-  }
-
-  app.get('/api/whatsapp/webhook', (req, res, next) => {
-    const expected = process.env.META_WHATSAPP_VERIFY_TOKEN || '';
-    const mode = req.query['hub.mode'];
-    const token = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
-    if (!expected) return next(new FetchError('WhatsApp webhook verification is not configured', 503));
-    if (mode !== 'subscribe' || typeof token !== 'string' || !constantTimeEqual(expected, token)
-      || typeof challenge !== 'string' || !challenge || challenge.length > 1024) {
-      return res.status(403).type('text/plain').send('Forbidden');
-    }
-    return res.status(200).type('text/plain').send(challenge);
-  });
-
-  app.post('/api/whatsapp/webhook', express.raw({ type: 'application/json', limit: '1mb' }), wrap(async (req, res) => {
-    const appSecret = process.env.META_WHATSAPP_APP_SECRET || '';
-    if (!appSecret) throw new FetchError('WhatsApp webhook signature verification is not configured', 503);
-    const rawBody = req.body;
-    if (!verifyMetaWebhookSignature({ rawBody, signature: req.get('x-hub-signature-256'), appSecret })) {
-      throw new FetchError('Invalid Meta webhook signature', 401);
-    }
-    const payload = parseWebhookBody(rawBody);
-    const expectedBusinessId = process.env.META_WHATSAPP_BUSINESS_ACCOUNT_ID?.trim();
-    const expectedPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID?.trim();
-    let processed = 0;
-    let duplicates = 0;
-    let pendingStatuses = 0;
-    let ignored = 0;
-
-    for (const entry of payload.entry) {
-      if (expectedBusinessId && entry.id !== expectedBusinessId) throw new FetchError('WhatsApp webhook business account does not match configuration', 403);
-      for (const change of entry.changes) {
-        if (change.field !== 'messages') {
-          ignored += 1;
-          continue;
-        }
-        const value = change.value;
-        const receivedPhoneId = value.metadata && typeof value.metadata === 'object'
-          ? value.metadata.phone_number_id
-          : null;
-        if (expectedPhoneId && receivedPhoneId !== expectedPhoneId) {
-          throw new FetchError('WhatsApp webhook phone number does not match configuration', 403);
-        }
-        const messages = Array.isArray(value.messages) ? value.messages : [];
-        const statuses = Array.isArray(value.statuses) ? value.statuses : [];
-        for (const rawMessage of messages) {
-          const parsed = incomingSchema.safeParse(rawMessage);
-          if (!parsed.success) throw new FetchError('Invalid incoming WhatsApp message', 400);
-          const result = await processInboundMessage(db, parsed.data);
-          if (result.duplicate) duplicates += 1;
-          else {
-            processed += 1;
-            await recordWhatsAppActivity(db, {
-              type: 'WHATSAPP_RECEIVED',
-              status: 'RECEIVED',
-              reference: parsed.data.id,
-              mode: 'LIVE',
-            });
-          }
-        }
-        for (const rawStatus of statuses) {
-          const parsed = statusSchema.safeParse(rawStatus);
-          if (!parsed.success) throw new FetchError('Invalid WhatsApp status update', 400);
-          const result = await processStatusUpdate(db, parsed.data);
-          if (result.duplicate) duplicates += 1;
-          else if (result.pending) pendingStatuses += 1;
-          else {
-            processed += 1;
-            if (result.changed) {
-              await recordWhatsAppActivity(db, {
-                type: `WHATSAPP_${parsed.data.status.toUpperCase()}`,
-                status: parsed.data.status.toUpperCase(),
-                reference: parsed.data.id,
-                mode: 'LIVE',
-              });
-            }
-          }
-        }
-      }
-    }
-    return send(res, { processed, duplicates, pendingStatuses, ignored }, 200, 'Webhook processed');
-  }));
+  addTwilioWebhookRoutes(app, db, { send, wrap });
 }
 
 function validatedLead(lead) {
@@ -685,7 +471,7 @@ async function recordAttempt(db, sendMessage, { lead, message, templateName = nu
       lead.phoneNumber,
       message || '',
       'NETWORK',
-      'Meta WhatsApp provider request failed unexpectedly',
+      'Twilio WhatsApp provider request failed unexpectedly',
       templateName,
     );
   }
@@ -708,7 +494,7 @@ async function recordAttempt(db, sendMessage, { lead, message, templateName = nu
   });
   if (result.messageStatus !== 'FAILED') {
     await recordWhatsAppApiSuccess(db).catch(() => {
-      console.warn('Meta WhatsApp connection timestamp could not be saved');
+      console.warn('Twilio WhatsApp connection timestamp could not be saved');
     });
     if (result.providerMessageId) {
       await reconcilePendingStatusEvents(db, result.providerMessageId).catch(() => {
@@ -756,7 +542,7 @@ export async function notifyLeadSafely(db, notification, lead, eventKey) {
     });
   } catch (error) {
     if (error?.code === 'P2002') return;
-    console.warn('Meta WhatsApp notification could not be queued');
+    console.warn('Twilio WhatsApp notification could not be queued');
     return;
   }
 
@@ -768,7 +554,7 @@ export async function notifyLeadSafely(db, notification, lead, eventKey) {
       lead.phoneNumber,
       '',
       'NETWORK',
-      'Meta WhatsApp provider request failed unexpectedly',
+      'Twilio WhatsApp provider request failed unexpectedly',
     );
   }
   try {
@@ -789,12 +575,12 @@ export async function notifyLeadSafely(db, notification, lead, eventKey) {
       }
     });
   } catch {
-    console.warn('Meta WhatsApp notification response could not be persisted');
+    console.warn('Twilio WhatsApp notification response could not be persisted');
     return;
   }
   if (result.messageStatus !== 'FAILED') {
     await recordWhatsAppApiSuccess(db).catch(() => {
-      console.warn('Meta WhatsApp connection timestamp could not be saved');
+      console.warn('Twilio WhatsApp connection timestamp could not be saved');
     });
     if (result.providerMessageId) {
       await reconcilePendingStatusEvents(db, result.providerMessageId).catch(() => {
@@ -815,7 +601,6 @@ const manualMessageSchema = z.object({
   phone: z.string().trim().min(8).max(24).optional(),
   message: z.string().trim().min(1).max(1600).optional(),
   templateName: z.string().trim().min(1).max(512).optional(),
-  languageCode: z.string().trim().min(2).max(16).optional(),
   parameters: z.array(z.string().max(1024)).max(20).optional().default([]),
 }).refine((value) => Boolean(value.leadId || value.phone), 'A lead or recipient phone number is required')
   .refine((value) => Boolean(value.message) !== Boolean(value.templateName), 'Provide either message text or a template, not both');
@@ -823,7 +608,6 @@ const manualMessageSchema = z.object({
 const followUpSchema = z.object({
   message: z.string().trim().min(1).max(1600).optional(),
   templateName: z.string().trim().min(1).max(512).optional(),
-  languageCode: z.string().trim().min(2).max(16).optional(),
   parameters: z.array(z.string().max(1024)).max(20).optional().default([]),
 }).refine((value) => Boolean(value.message) !== Boolean(value.templateName), 'Provide either message text or a template');
 
@@ -836,7 +620,7 @@ function parseRequest(schema, value) {
 async function resolveConsentedLead(db, { leadId, phone }) {
   let lead = leadId ? await db.lead.findUnique({ where: { id: leadId } }) : null;
   if (leadId && !lead) throw new FetchError('Lead not found', 404);
-  const normalizedPhone = phone ? normalizePhoneNumber(phone) : null;
+  const normalizedPhone = phone ? normalizeTwilioPhoneNumber(phone) : null;
   if (phone && !normalizedPhone) throw new FetchError('A valid international E.164 phone number is required', 400);
   if (lead && normalizedPhone && lead.phoneNumber !== normalizedPhone) {
     throw new FetchError('Recipient phone number does not match the selected lead', 400);
@@ -889,16 +673,12 @@ export function addWhatsAppManagementRoutes(app, db, { send, wrap }) {
   const requireAdmin = getAdminMiddleware();
 
   app.get('/api/whatsapp/health', messagingLimit, requireAdmin, wrap(async (_req, res) => {
-    const status = isTwilioProvider()
-      ? await getTwilioWhatsAppConnectionStatus({ db })
-      : await getMetaWhatsAppConnectionStatus({ db });
+    const status = await getTwilioWhatsAppConnectionStatus({ db });
     return send(res, status);
   }));
 
   app.get('/api/whatsapp/templates', messagingLimit, requireAdmin, wrap(async (_req, res) => {
-    const result = isTwilioProvider()
-      ? await listApprovedTwilioTemplates()
-      : await listMetaApprovedWhatsAppTemplates();
+    const result = await listApprovedTwilioTemplates();
     if (!result.success) {
       const status = result.errorCode === 'CONFIGURATION' ? 503 : result.httpStatus === 429 ? 429 : 502;
       return res.status(status).json({ success: false, message: result.errorMessage });
@@ -916,7 +696,6 @@ export function addWhatsAppManagementRoutes(app, db, { send, wrap }) {
       sendMessage = () => sendWhatsAppMessage({
         phone,
         templateName,
-        languageCode: body.languageCode || process.env.META_WHATSAPP_TEMPLATE_LANGUAGE || 'en_US',
         parameters: body.parameters,
       });
     } else if (await isCustomerServiceWindowOpen(db, lead.id)) {
@@ -944,7 +723,7 @@ export function addWhatsAppManagementRoutes(app, db, { send, wrap }) {
     const { result, saved } = await recordAttempt(
       db,
       () => sendLeadNotification({ lead }),
-      { lead, templateName: process.env.META_WHATSAPP_NEW_LEAD_TEMPLATE || null },
+      { lead, templateName: process.env.TWILIO_NEW_LEAD_CONTENT_SID || null },
     );
     if (result.messageStatus === 'FAILED') return res.status(providerFailureStatus(result)).json({ success: false, message: result.errorMessage, data: publicMessage(saved) });
     return send(res, publicMessage(saved), 201, `${whatsappProvider()} accepted the message; delivery is pending webhook confirmation`);
@@ -963,7 +742,6 @@ export function addWhatsAppManagementRoutes(app, db, { send, wrap }) {
         lead,
         message: body.message,
         templateName: body.templateName,
-        languageCode: body.languageCode || process.env.META_WHATSAPP_TEMPLATE_LANGUAGE || 'en_US',
         parameters: body.parameters,
         customerServiceWindowOpen: await isCustomerServiceWindowOpen(db, lead.id),
       }),
@@ -1004,5 +782,4 @@ export function addWhatsAppManagementRoutes(app, db, { send, wrap }) {
   }));
 }
 
-export { sendAuditCompletedNotification, sendFollowUpMessage, sendLeadNotification };
-export const whatsappConfiguration = activeWhatsAppConfiguration;
+export { sendAuditCompletedNotification, sendFollowUpMessage, sendLeadNotification, whatsappConfiguration };
