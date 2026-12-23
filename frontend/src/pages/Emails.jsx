@@ -152,7 +152,6 @@ export default function Emails() {
             <button type="button" className="button-secondary" disabled={!hasAdminAccess || busy} onClick={checkConnection}><RefreshCw size={15} />{busy ? 'Checking…' : 'Test connection'}</button>
           </div>
         </div>
-        {!hasAdminAccess && <p className="muted">Email controls are disabled. For local testing, restart the backend with <code>npm run dev</code> from the backend folder.</p>}
       </section>
       <section className="panel">
         <div className="panel-heading"><div><h2><Send size={19} /> Compose email</h2><p>Lead follow-up templates can only be sent to a lead with current, recorded email consent.</p></div></div>

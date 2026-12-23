@@ -83,12 +83,12 @@ Automated provider tests use mocks. They do not send email or complete a SkipCas
 Create a Render Web Service using `backend` as the **Root Directory**:
 
 - **Build Command:** `npm ci && npx prisma generate`
-- **Start Command:** `npm start`
+- **Start Command:** `npm start` (runs `prisma migrate deploy` first via the `prestart` script)
 - **Health Check Path:** `/health`
 
-Set `NODE_ENV=production`, `FRONTEND_URL=https://website-audit-lead-follow-up.vercel.app` (exact origin, no path), and `DATABASE_URL` to the SQLite file on the mounted Render persistent disk (for example, mount at `/var/data` and use `file:/var/data/production.db`). Render supplies `PORT`; the server binds to `0.0.0.0`. SQLite data on the default ephemeral filesystem will not survive service replacement, and SQLite is intended for a single service instance. Back up the persistent disk/database before applying migrations. Then run `npx prisma migrate deploy` from the backend service environment, where the persistent disk is mounted, before serving production traffic. Do not use `prisma migrate reset` or `db push` against production.
+Set `NODE_ENV=production`, `FRONTEND_URL=https://website-audit-lead-follow-up.vercel.app` (exact origin, no path), and `DATABASE_URL=file:/var/data/production.db` if the persistent disk is mounted at `/var/data`. Prisma's local `file:./dev.db` URL is relative to `prisma/schema.prisma`, so it resolves to `backend/prisma/dev.db`; do not use that path for production persistence. Render supplies `PORT`; the server binds to `0.0.0.0`. Attach a persistent disk at `/var/data` because Render's default filesystem is ephemeral; SQLite is intended for a single service instance.
 
-The app's `/health` endpoint checks only that the HTTP server is running; it does not verify database connectivity or migration state. If database-backed routes return 503, inspect Render logs for the Prisma error code, verify that `DATABASE_URL` points to the intended persistent SQLite file, and confirm migrations are applied to that same file.
+`npm start` runs `prisma migrate deploy` before starting Express. This applies committed pending migrations and never resets the database. Back up any existing production database before deployment, and do not use `prisma migrate reset` or `db push`. If startup fails, inspect Render logs and verify that `DATABASE_URL` points to the intended mounted disk. The `/health` endpoint only checks HTTP liveness; verify the database with `npx prisma migrate status` in the Render service environment and by checking the database-backed API routes.
 
 Configure `EMAIL_ADMIN_TOKEN` and `EMAIL_UNSUBSCRIBE_SECRET` as separate random secrets of at least 32 characters. SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`) are needed only to send email. For real payments, configure the appropriate SkipCash environment and its server-side credentials; simulated mode requires no provider secrets. Never put backend secrets in frontend variables.
 
