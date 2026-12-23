@@ -33,6 +33,13 @@ const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 app.use(helmet(), cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
 app.use(express.json({ limit: '64kb' }));
 
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Backend is running',
+  });
+});
+
 app.get('/api/health', (_req, res) => {
   const mailConfig = emailConfiguration();
   return send(res, {

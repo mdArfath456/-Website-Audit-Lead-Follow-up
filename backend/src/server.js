@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { validateSkipCashEnvironment } from './services/skipcash.service.js';
-const port = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3000;
 const localEmailAdmin = process.argv.includes('--local-email-admin');
 if (localEmailAdmin && process.env.NODE_ENV === 'production') {
   console.error('Refusing to enable local-only email administration in production.');
@@ -13,6 +13,6 @@ if (missingSkipCashKeys.length) {
   process.exit(1);
 }
 const app = createApp(new PrismaClient(), { emailAdminLocalOnly: localEmailAdmin });
-const onListening = () => console.log(`API on http://localhost:${port}${localEmailAdmin ? ' (local-only email admin)' : ''}`);
-if (localEmailAdmin) app.listen(port, '127.0.0.1', onListening);
-else app.listen(port, onListening);
+const host = localEmailAdmin ? '127.0.0.1' : '0.0.0.0';
+const onListening = () => console.log(`Server running on port ${PORT}${localEmailAdmin ? ' (local-only email admin)' : ''}`);
+app.listen(PORT, host, onListening);

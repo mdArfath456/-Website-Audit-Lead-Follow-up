@@ -23,6 +23,43 @@ function fakeDb() {
 
 afterEach(() => vi.unstubAllEnvs());
 
+test('health endpoint is public and returns the deployment health response', async () => {
+  const response = await request(createApp({})).get('/health');
+
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({ success: true, message: 'Backend is running' });
+});
+
+test('CORS allows the configured frontend and development origins without allowing other origins', async () => {
+  vi.stubEnv('FRONTEND_URL', 'https://your-vercel-frontend.vercel.app');
+  const app = createApp({});
+  const preflight = (origin) => request(app).options('/api/audits')
+    .set('Origin', origin)
+    .set('Access-Control-Request-Method', 'GET')
+    .set('Access-Control-Request-Headers', 'authorization');
+
+  const productionOrigin = await preflight('https://your-vercel-frontend.vercel.app');
+  expect(productionOrigin.status).toBe(204);
+  expect(productionOrigin.headers['access-control-allow-origin']).toBe('https://your-vercel-frontend.vercel.app');
+  expect(productionOrigin.headers['access-control-allow-headers']).toContain('authorization');
+
+  const developmentOrigin = await preflight('http://localhost:5173');
+  expect(developmentOrigin.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+  const untrustedOrigin = await preflight('https://untrusted.example');
+  expect(untrustedOrigin.headers['access-control-allow-origin']).toBeUndefined();
+});
+
+test('existing audit list route remains available', async () => {
+  const audits = [{ id: 1, websiteUrl: 'https://example.test', auditStatus: 'COMPLETED' }];
+  const response = await request(createApp({
+    audit: { findMany: async () => audits },
+  })).get('/api/audits');
+
+  expect(response.status).toBe(200);
+  expect(response.body.data).toEqual(audits);
+});
+
 test('retrieves lead detail and masks the phone number', async () => {
   const lead = { id: 1, auditId: 1, name: 'Test Lead', phoneNumber: '+97455123456', email: 'lead@example.test', audit: { id: 1 }, orders: [] };
   const db = { lead: { findUnique: async () => lead } };

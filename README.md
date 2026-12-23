@@ -78,6 +78,18 @@ The GitHub Actions workflow runs backend dependency installation, Prisma generat
 
 Automated provider tests use mocks. They do not send email or complete a SkipCash payment.
 
+## Deploy the backend to Render
+
+Create a Render Web Service using `backend` as the **Root Directory**:
+
+- **Build Command:** `npm ci && npx prisma generate`
+- **Start Command:** `npm start`
+- **Health Check Path:** `/health`
+
+Set `NODE_ENV=production`, `FRONTEND_URL` to the deployed frontend's exact HTTPS origin, and `DATABASE_URL` to a SQLite file on a Render persistent disk (for example, mount the disk at `/var/data` and use `file:/var/data/production.db`). Render supplies `PORT`; the server binds to `0.0.0.0`. SQLite data on the default ephemeral filesystem will not survive service replacement, and SQLite is intended for a single service instance. Apply Prisma migrations to the persistent database before serving production traffic (`npx prisma migrate deploy`).
+
+Configure `EMAIL_ADMIN_TOKEN` and `EMAIL_UNSUBSCRIBE_SECRET` as separate random secrets of at least 32 characters. SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`) are needed only to send email. For real payments, configure the appropriate SkipCash environment and its server-side credentials; simulated mode requires no provider secrets. Never put backend secrets in frontend variables.
+
 ## Configuration and security
 
 - Start from [`backend/.env.example`](backend/.env.example). Keep real credentials only in the ignored `backend/.env`.

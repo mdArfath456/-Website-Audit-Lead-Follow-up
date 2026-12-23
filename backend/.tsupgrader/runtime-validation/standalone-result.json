@@ -1,0 +1,202 @@
+{
+  "planHash": "970394777a178b74737d9a0f4ead4c4492f91d0290d78bacddb10fe26bd0602b",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-23T06:19:10.6590524Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 15013,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "prisma-client-generates",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "Environment variables loaded from .env\r\nPrisma schema loaded from prisma\\schema.prisma\r\n\r\n\u2714 Generated Prisma Client (v6.2.1) to .\\node_modules\\@prisma\\client in 206ms\r\n\r\nStart by importing your Prisma Client (See: https://pris.ly/d/importing-client)\r\n\r\nTip: Easily identify and fix slow SQL queries in your app. Optimize helps you enhance your visibility: https://pris.ly/--optimize\r\n\r\n",
+        "durationMs": 3645
+      },
+      {
+        "name": "health-endpoint-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n{\u0022success\u0022:true,\u0022message\u0022:\u0022Backend is running\u0022}\n--- server output ---\nServer running on port 43128\r\n",
+        "durationMs": 1051
+      },
+      {
+        "name": "audit-route-validation-400",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 400\n{\u0022success\u0022:false,\u0022message\u0022:\u0022Invalid audit id\u0022}\n--- server output ---\nServer running on port 43128\r\n",
+        "durationMs": 1043
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E test\r\n\u003E vitest run\r\n\r\n\r\n\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m \u001B[36mv3.2.4 \u001B[39m\u001B[90mC:/Users/arfat/Downloads/website-audit-webhook/backend\u001B[39m\r\n\r\n \u001B[32m\u2713\u001B[39m tests/emailService.test.js \u001B[2m(\u001B[22m\u001B[2m5 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 16\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/guard.test.js \u001B[2m(\u001B[22m\u001B[2m4 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 19\u001B[2mms\u001B[22m\u001B[39m\r\n\u001B[90mstdout\u001B[2m | tests/payments.test.js\u001B[2m \u003E \u001B[22m\u001B[2msimulated initiation saves a reference\r\n\u001B[22m\u001B[39mPayment initiated for order 7 (MOCK)\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mmarks PAID once and never downgrades\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: PAID, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mmarks PAID once and never downgrades\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: FAILED, changed=false\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mmarks FAILED from a failed status\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: FAILED, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mrejects invalid signatures without blocking the later valid event\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: PAID, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mrejects amount and transaction mismatches, ignores unknown and pending events\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: PENDING, changed=false\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2muses only signed StatusId and maps cancellation; refund failure is not payment failure\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: FAILED, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2muses only signed StatusId and maps cancellation; refund failure is not payment failure\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: CANCELLED, changed=true\r\n\r\n \u001B[32m\u2713\u001B[39m tests/api.test.js \u001B[2m(\u001B[22m\u001B[2m9 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 180\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/payments.test.js \u001B[2m(\u001B[22m\u001B[2m13 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 185\u001B[2mms\u001B[22m\u001B[39m\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mrejects a supplied currency mismatch and preserves cancelled terminal state\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: CANCELLED, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2mrejects a supplied currency mismatch and preserves cancelled terminal state\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: PAID, changed=false\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2monly a previously paid payment can transition to refunded\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: PAID, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2monly a previously paid payment can transition to refunded\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: REFUNDED, changed=true\r\n\r\n\u001B[90mstdout\u001B[2m | tests/webhook.test.js\u001B[2m \u003E \u001B[22m\u001B[2monly a previously paid payment can transition to refunded\r\n\u001B[22m\u001B[39mSkipCash webhook for payment 1: REFUNDED, changed=false\r\n\r\n \u001B[32m\u2713\u001B[39m tests/webhook.test.js \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 238\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/emailRoutes.test.js \u001B[2m(\u001B[22m\u001B[2m12 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[33m 419\u001B[2mms\u001B[22m\u001B[39m\r\n\r\n\u001B[2m Test Files \u001B[22m \u001B[1m\u001B[32m6 passed\u001B[39m\u001B[22m\u001B[90m (6)\u001B[39m\r\n\u001B[2m      Tests \u001B[22m \u001B[1m\u001B[32m50 passed\u001B[39m\u001B[22m\u001B[90m (50)\u001B[39m\r\n\u001B[2m   Start at \u001B[22m 11:49:07\r\n\u001B[2m   Duration \u001B[22m 2.44s\u001B[2m (transform 170ms, setup 0ms, collect 5.44s, tests 1.06s, environment 2ms, prepare 1.39s)\u001B[22m\r\n\r\n",
+        "durationMs": 4096,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 50,
+          "testsPassed": 50,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      }
+    ],
+    "executions": [
+      {
+        "source": "setup[0]",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "ci"
+        ],
+        "cwd": "C:\\Users\\arfat\\Downloads\\website-audit-webhook\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.17.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.19.0",
+        "cleanup": {
+          "RootProcessId": 14084,
+          "Completed": true,
+          "ProcessesObserved": 18,
+          "ProcessesTerminated": 2,
+          "Failure": null
+        }
+      },
+      {
+        "source": "prisma-client-generates",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npx.CMD",
+        "args": [
+          "prisma",
+          "generate"
+        ],
+        "cwd": "C:\\Users\\arfat\\Downloads\\website-audit-webhook\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": null,
+        "nodeVersion": null,
+        "packageManager": null,
+        "packageManagerExecutable": null,
+        "packageManagerVersion": null,
+        "cleanup": {
+          "RootProcessId": 21736,
+          "Completed": true,
+          "ProcessesObserved": 9,
+          "ProcessesTerminated": 2,
+          "Failure": null
+        }
+      },
+      {
+        "source": "health-endpoint-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "args": [
+          "src/server.js"
+        ],
+        "cwd": "C:\\Users\\arfat\\Downloads\\website-audit-webhook\\backend",
+        "env": {
+          "PORT": "43128",
+          "DATABASE_URL": "file:./dev.db",
+          "SKIPCASH_ENVIRONMENT": "simulated",
+          "NODE_ENV": "production",
+          "FRONTEND_URL": "https://your-vercel-frontend.vercel.app"
+        },
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": null,
+        "nodeVersion": null,
+        "packageManager": null,
+        "packageManagerExecutable": null,
+        "packageManagerVersion": null,
+        "cleanup": {
+          "RootProcessId": 20416,
+          "Completed": true,
+          "ProcessesObserved": 2,
+          "ProcessesTerminated": 2,
+          "Failure": null
+        }
+      },
+      {
+        "source": "audit-route-validation-400",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "args": [
+          "src/server.js"
+        ],
+        "cwd": "C:\\Users\\arfat\\Downloads\\website-audit-webhook\\backend",
+        "env": {
+          "PORT": "43128",
+          "DATABASE_URL": "file:./dev.db",
+          "SKIPCASH_ENVIRONMENT": "simulated",
+          "NODE_ENV": "production",
+          "FRONTEND_URL": "https://your-vercel-frontend.vercel.app"
+        },
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": null,
+        "nodeVersion": null,
+        "packageManager": null,
+        "packageManagerExecutable": null,
+        "packageManagerVersion": null,
+        "cleanup": {
+          "RootProcessId": 22752,
+          "Completed": true,
+          "ProcessesObserved": 2,
+          "ProcessesTerminated": 2,
+          "Failure": null
+        }
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\arfat\\Downloads\\website-audit-webhook\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.17.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.19.0",
+        "cleanup": {
+          "RootProcessId": 22996,
+          "Completed": true,
+          "ProcessesObserved": 32,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}
