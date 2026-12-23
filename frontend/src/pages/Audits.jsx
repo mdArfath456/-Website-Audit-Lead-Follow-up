@@ -8,6 +8,7 @@ export default function Audits() {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const navigate = useNavigate();
 
   async function submit(event) {
@@ -16,6 +17,7 @@ export default function Audits() {
     setError('');
     try {
       const audit = await api('/audits', { url });
+      setSubmitted(true);
       navigate(`/audits/${audit.id}`);
     } catch (e) {
       setError(e.message);
@@ -34,8 +36,8 @@ export default function Audits() {
         <label htmlFor="website-url">Website URL</label>
         <div className="url-entry">
           <Globe2 size={19} />
-          <input id="website-url" type="url" required placeholder="https://example.com" value={url} onChange={(event) => setUrl(event.target.value)} />
-          <button type="submit" disabled={busy}>{busy ? <><span className="button-spinner" /> Auditing…</> : <><FileSearch size={17} /> Audit website <ArrowRight size={16} /></>}</button>
+          <input id="website-url" type="url" required placeholder="https://example.com" value={url} onChange={(event) => { setUrl(event.target.value); setSubmitted(false); }} />
+          <button type="submit" disabled={busy || submitted}>{busy ? <><span className="button-spinner" /> Auditing…</> : <><FileSearch size={17} /> Audit website <ArrowRight size={16} /></>}</button>
         </div>
         <ErrorMessage>{error}</ErrorMessage>
         <div className="audit-form-note">Only publicly accessible HTTP and HTTPS websites can be checked.</div>

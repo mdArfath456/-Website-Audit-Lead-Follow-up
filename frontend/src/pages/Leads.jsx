@@ -12,11 +12,13 @@ const maskPhone = (phone) => phone ? `•••• ${phone.slice(-4)}` : '—';
 export default function Leads() {
   const [leads, setLeads] = useState([]);
   const [audits, setAudits] = useState([]);
-  const [form, setForm] = useState({ auditId: '', name: '', phoneNumber: '', email: '', emailOptIn: false });
+  const [form, setForm] = useState({ auditId: '', name: '', phoneNumber: '', email: '', emailConsent: false });
   const adminToken = sessionStorage.getItem('emailAdminToken') || '';
   const [localOnlyAdmin, setLocalOnlyAdmin] = useState(false);
   const [editingLeadId, setEditingLeadId] = useState('');
-  const [contactForm, setContactForm] = useState({ email: '', emailOptIn: false });
+  const [contactForm, setContactForm] = useState({ email: '', emailConsent: false });
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [contactSubmitted, setContactSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,8 @@ export default function Leads() {
         phoneNumber: form.phoneNumber || undefined,
         email: form.email || undefined,
       });
-      setForm({ auditId: '', name: '', phoneNumber: '', email: '', emailOptIn: false });
+      setLeadSubmitted(true);
+      setForm({ auditId: '', name: '', phoneNumber: '', email: '', emailConsent: false });
       setNotice('Lead saved successfully.');
       await load();
     } catch (e) {
@@ -90,6 +93,7 @@ export default function Leads() {
     setNotice('');
     try {
       await api(`/email/lead/${editingLeadId}/contact`, contactForm);
+      setContactSubmitted(true);
       setNotice('Lead email and consent updated.');
       setEditingLeadId('');
       await load();
@@ -110,10 +114,10 @@ export default function Leads() {
         <section className="panel">
           <div className="panel-heading"><div><h2>Update lead email and consent</h2><p>Changing an email address clears consent for the previous address.</p></div></div>
           <form className="lead-form" onSubmit={saveContact}>
-            <label>Email address<input required type="email" maxLength="254" value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} /></label>
-            <label className="consent-label"><input type="checkbox" checked={contactForm.emailOptIn} onChange={(event) => setContactForm({ ...contactForm, emailOptIn: event.target.checked })} /><span>Explicitly consented to email follow-ups at this address</span></label>
+            <label>Email address<input required type="email" maxLength="254" value={contactForm.email} onChange={(event) => { setContactForm({ ...contactForm, email: event.target.value }); setContactSubmitted(false); }} /></label>
+            <label className="consent-label"><input type="checkbox" checked={contactForm.emailConsent} onChange={(event) => { setContactForm({ ...contactForm, emailConsent: event.target.checked }); setContactSubmitted(false); }} /><span>This lead explicitly consents to email follow-ups at this address</span></label>
             <p className="form-hint">Enabling consent records the current time. An opted-out lead must explicitly consent again before future follow-ups.</p>
-            <div className="table-actions"><button disabled={busy || !hasAdminAccess}>{busy ? 'Saving…' : 'Save contact'}</button><button type="button" className="button-secondary" onClick={() => setEditingLeadId('')}>Cancel</button></div>
+            <div className="table-actions"><button disabled={busy || !hasAdminAccess || contactSubmitted}>{busy ? 'Saving…' : 'Save contact'}</button><button type="button" className="button-secondary" onClick={() => setEditingLeadId('')}>Cancel</button></div>
           </form>
         </section>
       )}
@@ -121,17 +125,17 @@ export default function Leads() {
         <div className="panel-heading"><div><h2><UserPlus size={19} /> Add a lead</h2><p>Consent is recorded only when explicitly selected; use an accurate consent timestamp.</p></div></div>
         <form className="lead-form" onSubmit={saveLead}>
           <label>Related website audit
-            <select required value={form.auditId} onChange={(event) => setForm({ ...form, auditId: event.target.value })}>
+            <select required value={form.auditId} onChange={(event) => { setForm({ ...form, auditId: event.target.value }); setLeadSubmitted(false); }}>
               <option value="">Select an audit</option>
               {audits.map((audit) => <option value={audit.id} key={audit.id}>{audit.websiteUrl}</option>)}
             </select>
           </label>
-          <label>Lead name<input required maxLength="100" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label>Email address<input type="email" maxLength="254" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-          <label>Phone number (optional)<input type="tel" inputMode="tel" placeholder="+97455123456" value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} /></label>
-          <label className="consent-label"><input type="checkbox" checked={form.emailOptIn} onChange={(event) => setForm({ ...form, emailOptIn: event.target.checked })} /><span>This person explicitly consented to email follow-ups</span></label>
+          <label>Lead name<input required maxLength="100" value={form.name} onChange={(event) => { setForm({ ...form, name: event.target.value }); setLeadSubmitted(false); }} /></label>
+          <label>Email address<input required={form.emailConsent} type="email" maxLength="254" value={form.email} onChange={(event) => { setForm({ ...form, email: event.target.value }); setLeadSubmitted(false); }} /></label>
+          <label>Phone number (optional)<input type="tel" inputMode="tel" placeholder="+97455123456" value={form.phoneNumber} onChange={(event) => { setForm({ ...form, phoneNumber: event.target.value }); setLeadSubmitted(false); }} /></label>
+          <label className="consent-label"><input type="checkbox" checked={form.emailConsent} onChange={(event) => { setForm({ ...form, emailConsent: event.target.checked }); setLeadSubmitted(false); }} /><span>This person explicitly consents to email follow-ups</span></label>
           <p className="form-hint">Email opt-in requires an email address. Existing WhatsApp consent is not treated as email consent.</p>
-          <button disabled={busy || !hasAdminAccess || audits.length === 0}>{busy ? 'Saving…' : 'Save lead'}</button>
+          <button disabled={busy || !hasAdminAccess || audits.length === 0 || leadSubmitted}>{busy ? 'Saving…' : 'Save lead'}</button>
         </form>
       </section>
       <section className="panel">
@@ -141,7 +145,7 @@ export default function Leads() {
           { key: 'email', label: 'Email', render: (lead) => lead.email || '—' },
           { key: 'phoneNumber', label: 'Phone', render: (lead) => maskPhone(lead.phoneNumber) },
           { key: 'emailConsent', label: 'Email consent', render: (lead) => {
-            const active = lead.emailOptIn && lead.emailConsentTimestamp && !lead.emailOptOutAt;
+            const active = lead.emailConsent === true && lead.emailConsentAt && !lead.emailOptOutAt;
             return <StatusBadge status={active ? 'opted-in' : 'no-consent'}>{lead.emailOptOutAt ? 'Opted out' : active ? 'Opted in' : 'No consent'}</StatusBadge>;
           } },
           { key: 'createdAt', label: 'Created', render: (lead) => new Date(lead.createdAt).toLocaleDateString() },
@@ -150,9 +154,10 @@ export default function Leads() {
               <Link className="button-small" to="/emails"><Send size={14} /> Compose</Link>
               <button className="button-small" disabled={busy || !hasAdminAccess} onClick={() => {
                 setEditingLeadId(String(lead.id));
-                setContactForm({ email: lead.email || '', emailOptIn: Boolean(lead.emailOptIn && !lead.emailOptOutAt) });
+                setContactSubmitted(false);
+                setContactForm({ email: lead.email || '', emailConsent: Boolean(lead.emailConsent && !lead.emailOptOutAt) });
               }}>Edit consent</button>
-              {lead.emailOptIn && !lead.emailOptOutAt && <button className="button-small" disabled={busy || !hasAdminAccess} onClick={() => optOut(lead)}>Record opt-out</button>}
+              {lead.emailConsent && !lead.emailOptOutAt && <button className="button-small" disabled={busy || !hasAdminAccess} onClick={() => optOut(lead)}>Record opt-out</button>}
             </div>
           ) },
         ]} />

@@ -40,9 +40,10 @@
 .status-pending, .status-mock, .status-simulated, .status-live, .status-sandbox { border-color: #f4dda0; background: #fffaeb; color: #946200; }
 .status-in-progress, .status-opted-in { border-color: #c8d7ff; background: #eff4ff; color: #3538cd; }
 .button-small, .button-secondary, .button-link { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 7px; background: #fff; color: #344054; box-shadow: none; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.button-small:hover:not(:disabled), .button-secondary:hover:not(:disabled), .button-link:hover { border-color: #9dbcf2; background: #f5f8ff; color: #1d4ed8; box-shadow: none; text-decoration: none; transform: none; }
+.button-small:hover:not(:disabled), .button-secondary:hover:not(:disabled), .button-link:hover:not(:disabled) { border-color: #9dbcf2; background: #f5f8ff; color: #1d4ed8; box-shadow: none; text-decoration: none; transform: none; }
 .button-link { border-color: #2563eb; background: #2563eb; color: #fff; }
-.button-link:hover { background: #1d4ed8; color: #fff; }
+.button-link:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+button:disabled, .button-small:disabled, .button-secondary:disabled, .button-link:disabled { cursor: not-allowed; opacity: .55; }
 .search-field { display: flex; min-width: min(320px, 100%); align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #d0d5dd; border-radius: 8px; color: #98a2b3; }
 .search-field input { width: 100%; margin: 0; padding: 9px 0; border: 0; outline: 0; box-shadow: none; font-size: 12px; }
 .search-field input:focus { box-shadow: none; }

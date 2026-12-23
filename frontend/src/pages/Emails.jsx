@@ -25,6 +25,7 @@ export default function Emails() {
   const [form, setForm] = useState({ to: '', subject: '', text: '', html: '' });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -59,8 +60,9 @@ export default function Emails() {
 
   function chooseLead(value) {
     setLeadId(value);
+    setSubmitted(false);
     const lead = leads.find((item) => String(item.id) === value);
-    setForm((current) => ({ ...current, to: lead?.email || current.to }));
+    setForm((current) => ({ ...current, to: lead?.email || '' }));
   }
 
   async function checkConnection() {
@@ -97,6 +99,7 @@ export default function Emails() {
         });
         setNotice(`${response.status}: SMTP accepted the message. Inbox delivery is not confirmed.`);
       }
+      setSubmitted(true);
       setForm({ to: '', subject: '', text: '', html: '' });
       setLeadId('');
       await load();
@@ -109,7 +112,10 @@ export default function Emails() {
 
   if (loading) return <LoadingSpinner label="Loading outreach workspace…" />;
 
-  const eligibleLeads = leads.filter((lead) => lead.email && lead.emailOptIn && lead.emailConsentTimestamp && !lead.emailOptOutAt);
+  const eligibleLeads = leads.filter((lead) => lead.email
+    && lead.emailConsent === true
+    && lead.emailConsentAt
+    && !lead.emailOptOutAt);
   const hasAdminAccess = Boolean(adminToken || localOnlyAdmin);
   if (id && message) {
     return (
@@ -146,7 +152,7 @@ export default function Emails() {
             <button type="button" className="button-secondary" disabled={!hasAdminAccess || busy} onClick={checkConnection}><RefreshCw size={15} />{busy ? 'Checking…' : 'Test connection'}</button>
           </div>
         </div>
-        {!hasAdminAccess && <p className="muted">Management controls are unavailable in this browser session.</p>}
+        {!hasAdminAccess && <p className="muted">Email controls are disabled. For local testing, restart the backend with <code>npm run dev</code> from the backend folder.</p>}
       </section>
       <section className="panel">
         <div className="panel-heading"><div><h2><Send size={19} /> Compose email</h2><p>Lead follow-up templates can only be sent to a lead with current, recorded email consent.</p></div></div>
@@ -157,8 +163,9 @@ export default function Emails() {
               {eligibleLeads.map((lead) => <option value={lead.id} key={lead.id}>{lead.name} · {lead.email}</option>)}
             </select>
           </label>
+          {mode === 'template' && eligibleLeads.length === 0 && <p className="form-hint">No eligible leads: add a saved email address and record explicit email consent in Leads first.</p>}
           <label>Email type
-            <select value={mode} onChange={(event) => setMode(event.target.value)}>
+            <select value={mode} onChange={(event) => { setMode(event.target.value); setSubmitted(false); }}>
               <option value="custom">Custom message</option>
               <option value="template">Lead template</option>
             </select>
@@ -166,23 +173,24 @@ export default function Emails() {
           {mode === 'template' ? (
             <>
               <label>Template
-                <select value={template} onChange={(event) => setTemplate(event.target.value)}>
+                <select value={template} onChange={(event) => { setTemplate(event.target.value); setSubmitted(false); }}>
                   <option value="lead-follow-up">Lead follow-up</option>
                   <option value="audit-completed">Audit completed</option>
                   <option value="welcome">Welcome</option>
                 </select>
               </label>
-              {template === 'lead-follow-up' && <label>Follow-up message<textarea required rows="4" maxLength="5000" value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} /></label>}
+              {template === 'lead-follow-up' && <label>Follow-up message<textarea required rows="4" maxLength="5000" value={form.text} onChange={(event) => { setForm({ ...form, text: event.target.value }); setSubmitted(false); }} /></label>}
             </>
           ) : (
             <>
-              <label>Recipient email<input required type="email" maxLength="254" value={form.to} onChange={(event) => setForm({ ...form, to: event.target.value })} /></label>
-              <label>Subject<input required maxLength="200" value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} /></label>
-              <label>Plain-text message<textarea required rows="5" maxLength="10000" value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} /></label>
-              <label>Optional HTML body<textarea rows="4" maxLength="50000" value={form.html} onChange={(event) => setForm({ ...form, html: event.target.value })} /></label>
+              <label>Recipient email<input required type="email" maxLength="254" readOnly={Boolean(leadId)} value={form.to} onChange={(event) => { setForm({ ...form, to: event.target.value }); setSubmitted(false); }} /></label>
+              {leadId && <p className="form-hint">For a selected lead, this address is taken from the saved lead record.</p>}
+              <label>Subject<input required maxLength="200" value={form.subject} onChange={(event) => { setForm({ ...form, subject: event.target.value }); setSubmitted(false); }} /></label>
+              <label>Plain-text message<textarea required rows="5" maxLength="10000" value={form.text} onChange={(event) => { setForm({ ...form, text: event.target.value }); setSubmitted(false); }} /></label>
+              <label>Optional HTML body<textarea rows="4" maxLength="50000" value={form.html} onChange={(event) => { setForm({ ...form, html: event.target.value }); setSubmitted(false); }} /></label>
             </>
           )}
-          <button disabled={busy || !hasAdminAccess || (mode === 'template' && (!leadId || !eligibleLeads.some((lead) => String(lead.id) === leadId)))}><Send size={14} />{busy ? 'Sending…' : 'Send email'}</button>
+          <button disabled={busy || !hasAdminAccess || submitted || (mode === 'template' && (!leadId || !eligibleLeads.some((lead) => String(lead.id) === leadId)))}><Send size={14} />{busy ? 'Sending…' : 'Send email'}</button>
         </form>
       </section>
       <section className="panel">

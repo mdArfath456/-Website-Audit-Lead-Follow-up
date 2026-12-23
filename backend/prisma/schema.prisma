@@ -52,8 +52,8 @@ model Lead {
   name             String
   phoneNumber      String?
   email            String?
-  emailOptIn       Boolean   @default(false)
-  emailConsentTimestamp DateTime?
+  emailConsent     Boolean   @default(false)
+  emailConsentAt   DateTime?
   emailOptOutAt    DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt

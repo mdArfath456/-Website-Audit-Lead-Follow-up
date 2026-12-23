@@ -332,7 +332,7 @@ export function addPaymentRoutes(app, db, { send, wrap }) {
     const item = (type, id, at, status, link, mode) => ({ type, id, at, status, link, mode });
     send(res, [
       ...audits.map((a) => item('Audit', a.id, a.createdAt, a.auditStatus, `/audits/${a.id}`)),
-      ...leads.map((l) => item('Lead created', l.id, l.createdAt, l.emailOptIn ? 'EMAIL OPTED IN' : 'NO EMAIL CONSENT', `/audits/${l.auditId}`)),
+      ...leads.map((l) => item('Lead created', l.id, l.createdAt, l.emailConsent ? 'EMAIL OPTED IN' : 'NO EMAIL CONSENT', `/audits/${l.auditId}`)),
       ...messages.map((m) => item('Email message', m.id, m.createdAt, m.status, `/emails/${m.id}`, 'SMTP')),
       ...orders.map((o) => item('Order created', o.id, o.createdAt, 'PENDING', '/orders')),
       ...payments.map((p) => item('Payment initialized', p.id, p.createdAt, 'PENDING', '/orders', p.executionMode)),

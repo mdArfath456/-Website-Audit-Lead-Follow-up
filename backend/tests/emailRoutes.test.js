@@ -9,8 +9,8 @@ const consentedLead = {
   auditId: 7,
   name: 'Test Lead',
   email: 'lead@example.test',
-  emailOptIn: true,
-  emailConsentTimestamp: new Date('2026-01-01T00:00:00Z'),
+  emailConsent: true,
+  emailConsentAt: new Date('2026-01-01T00:00:00Z'),
   emailOptOutAt: null,
   audit: { websiteUrl: 'https://example.test' },
 };
@@ -25,7 +25,7 @@ function fakeDb(initialLead = consentedLead) {
       findMany: async () => [{ ...lead }],
       update: async ({ data }) => Object.assign(lead, data),
       updateMany: async ({ where, data }) => {
-        if (where.id !== lead.id || where.emailOptIn !== lead.emailOptIn) return { count: 0 };
+        if (where.id !== lead.id || where.emailConsent !== lead.emailConsent) return { count: 0 };
         Object.assign(lead, data);
         return { count: 1 };
       },
@@ -101,7 +101,11 @@ test('protects management APIs and verifies SMTP only on explicit administrator 
   expect(verifyEmailConnection).toHaveBeenCalledOnce();
   const leads = await authorized(request(app).get('/api/email/leads'));
   expect(leads.status).toBe(200);
-  expect(leads.body.data[0].email).toBe('lead@example.test');
+  expect(leads.body.data[0]).toMatchObject({
+    email: 'lead@example.test',
+    emailConsent: true,
+    emailConsentAt: '2026-01-01T00:00:00.000Z',
+  });
 });
 
 test('allows email administration without a browser token only in loopback development mode', async () => {
@@ -166,36 +170,97 @@ test('validates manual email payload and stores SMTP-accepted messages', async (
   expect(records[1].textBody).toContain('/api/email/unsubscribe?leadId=2');
 });
 
-test('requires current explicit consent and records follow-up opt-out', async () => {
-  const unconsented = { ...consentedLead, emailOptIn: false, emailConsentTimestamp: null };
+test('blocks a lead follow-up when current explicit consent is unavailable', async () => {
+  const unconsented = { ...consentedLead, emailConsent: false, emailConsentAt: null };
   const { app, sendEmail } = setup(unconsented);
   const response = await authorized(request(app).post('/api/email/lead/2/send'))
     .send({ template: 'lead-follow-up', message: 'A quick update.' });
   expect(response.status).toBe(403);
+  expect(response.body.message).toMatch(/not explicitly consented/);
+  expect(sendEmail).not.toHaveBeenCalled();
+});
+
+test('saves an explicit consent withdrawal and blocks later follow-ups', async () => {
+  const { app, lead, sendEmail } = setup();
+  const updated = await authorized(request(app).post('/api/email/lead/2/contact'))
+    .send({ email: consentedLead.email, emailConsent: false });
+  expect(updated.status).toBe(200);
+  expect(lead.emailConsent).toBe(false);
+  expect(lead.emailOptOutAt).toBeInstanceOf(Date);
+
+  const followUp = await authorized(request(app).post('/api/email/lead/2/send'))
+    .send({ template: 'lead-follow-up', message: 'A quick update.' });
+  expect(followUp.status).toBe(403);
+  expect(followUp.body.message).toMatch(/opted out/);
   expect(sendEmail).not.toHaveBeenCalled();
 });
 
 test('allows an authorized administrator to update an existing lead email and record consent', async () => {
-  const { app, lead } = setup({ ...consentedLead, email: null, emailOptIn: false, emailConsentTimestamp: null });
+  const { app, lead } = setup({ ...consentedLead, email: null, emailConsent: false, emailConsentAt: null });
   const response = await authorized(request(app).post('/api/email/lead/2/contact'))
-    .send({ email: 'new-address@example.test', emailOptIn: true });
+    .send({ email: 'new-address@example.test', emailConsent: true });
   expect(response.status).toBe(200);
   expect(lead).toMatchObject({
     email: 'new-address@example.test',
-    emailOptIn: true,
+    emailConsent: true,
     emailOptOutAt: null,
   });
-  expect(lead.emailConsentTimestamp).toBeInstanceOf(Date);
+  expect(lead.emailConsentAt).toBeInstanceOf(Date);
 });
 
 test('prevents a manual send from bypassing a known lead opt-out', async () => {
-  const optedOut = { ...consentedLead, emailOptIn: false, emailOptOutAt: new Date() };
+  const optedOut = { ...consentedLead, emailConsent: false, emailOptOutAt: new Date() };
   const { app, records, sendEmail } = setup(optedOut);
   const response = await authorized(request(app).post('/api/email/send'))
     .send({ to: 'LEAD@example.test', subject: 'A message', text: 'Not permitted.' });
   expect(response.status).toBe(403);
   expect(records).toHaveLength(0);
   expect(sendEmail).not.toHaveBeenCalled();
+});
+
+test('updates email consent and sends a selected lead follow-up to the saved address', async () => {
+  const unconsented = { ...consentedLead, email: null, emailConsent: false, emailConsentAt: null };
+  const { app, lead, records, sendEmail } = setup(unconsented);
+  const updated = await authorized(request(app).post('/api/email/lead/2/contact'))
+    .send({ email: 'saved-address@example.test', emailConsent: true });
+  expect(updated.status).toBe(200);
+  expect(lead).toMatchObject({
+    email: 'saved-address@example.test',
+    emailConsent: true,
+  });
+  expect(lead.emailConsentAt).toBeInstanceOf(Date);
+
+  const sent = await authorized(request(app).post('/api/email/lead/2/send'))
+    .send({ template: 'lead-follow-up', message: 'Your audit is ready.' });
+  expect(sent.status).toBe(201);
+  expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'saved-address@example.test' }));
+  expect(records[0]).toMatchObject({ recipient: 'saved-address@example.test', leadId: 2, status: 'SENT' });
+});
+
+test('rejects a selected lead recipient mismatch and a missing saved email', async () => {
+  const { app, sendEmail } = setup();
+  const mismatch = await authorized(request(app).post('/api/email/send'))
+    .send({
+      to: 'different-address@example.test',
+      leadId: consentedLead.id,
+      subject: 'Audit update',
+      text: 'Your audit is ready.',
+    });
+  expect(mismatch.status).toBe(400);
+  expect(mismatch.body.message).toMatch(/must match.*saved email/i);
+
+  const { app: missingEmailApp, sendEmail: missingEmailSend } = setup({
+    ...consentedLead,
+    email: null,
+    emailConsent: false,
+    emailConsentAt: null,
+  });
+  const missingEmail = await authorized(request(missingEmailApp).post('/api/email/lead/2/send'))
+    .send({ template: 'lead-follow-up', message: 'A quick update.' });
+  expect(missingEmail.status).toBe(400);
+  expect(missingEmail.body.message).toMatch(/no saved email address/i);
+  expect(sendEmail).not.toHaveBeenCalled();
+  expect(missingEmailSend).not.toHaveBeenCalled();
 });
 
 test('sends an escaped consented lead template and persists SMTP failure', async () => {
@@ -225,7 +290,7 @@ test('signed unsubscribe is idempotent and invalid signatures are rejected', asy
   expect(invalid.status).toBe(400);
   const accepted = await request(app).get(`${url.pathname}${url.search}`);
   expect(accepted.status).toBe(200);
-  expect(lead.emailOptIn).toBe(false);
+  expect(lead.emailConsent).toBe(false);
   expect(lead.emailOptOutAt).toBeTruthy();
   expect((await request(app).get(`${url.pathname}${url.search}`)).status).toBe(200);
 });

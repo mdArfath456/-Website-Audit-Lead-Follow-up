@@ -84,16 +84,16 @@ app.post('/api/leads', wrap(async (req, res) => {
     name: z.string().trim().min(1).max(100),
     phoneNumber: z.string().trim().regex(/^\+[1-9]\d{7,14}$/).optional().or(z.literal('')),
     email: z.string().trim().email().max(254).optional().or(z.literal('')),
-    emailOptIn: z.boolean().optional().default(false),
+    emailConsent: z.boolean().optional().default(false),
   }).safeParse(req.body || {});
   if (!parsed.success) throw new FetchError('Provide a valid audit, lead name, and optional phone/email', 400);
-  const { auditId, name, emailOptIn } = parsed.data;
+  const { auditId, name, emailConsent } = parsed.data;
   const phoneNumber = parsed.data.phoneNumber || null;
   const leadEmail = parsed.data.email || null;
-  if (emailOptIn && (!leadEmail || !leadEmail.trim())) {
+  if (emailConsent && !leadEmail) {
     throw new FetchError('An email address is required to record email consent', 400);
   }
-  if (emailOptIn) assertEmailAdmin(req, { localOnlyAdmin: options.emailAdminLocalOnly === true });
+  if (emailConsent) assertEmailAdmin(req, { localOnlyAdmin: options.emailAdminLocalOnly === true });
   const audit = await db.audit.findUnique({ where: { id: auditId } });
   if (!audit) throw new FetchError('Audit not found', 404);
   const lead = await db.lead.create({
@@ -102,8 +102,8 @@ app.post('/api/leads', wrap(async (req, res) => {
       name,
       phoneNumber,
       email: leadEmail,
-      emailOptIn,
-      emailConsentTimestamp: emailOptIn ? new Date() : null,
+      emailConsent,
+      emailConsentAt: emailConsent ? new Date() : null,
     },
   });
   send(res, publicLead(lead), 201, 'Lead created');

@@ -6,7 +6,7 @@ import { sign } from '../src/simulator.js';
 function fakeDb() {
   const payment = { id: 1, orderId: 1, paymentStatus: 'PENDING', order: { amount: 1000, currency: 'QAR' } };
   const db = {
-    lead: { findUnique: async () => ({ id: 1, auditId: 1, emailOptIn: false }) },
+    lead: { findUnique: async () => ({ id: 1, auditId: 1, emailConsent: false }) },
     payment: {
       findUnique: async () => ({ ...payment }),
       updateMany: async ({ data }) => {
@@ -48,8 +48,48 @@ test('retrieves audit detail and associated lead information', async () => {
 test('requires email administrator authorization to record email opt-in', async () => {
   vi.stubEnv('EMAIL_ADMIN_TOKEN', 'synthetic-email-administrator-token-long-enough');
   const response = await request(createApp({})).post('/api/leads')
-    .send({ auditId: 1, name: 'Test Lead', email: 'lead@example.test', emailOptIn: true });
+    .send({ auditId: 1, name: 'Test Lead', email: 'lead@example.test', emailConsent: true });
   expect(response.status).toBe(401);
+});
+
+test('new leads do not receive email consent unless explicitly opted in', async () => {
+  let createdLead;
+  const app = createApp({
+    audit: { findUnique: async () => ({ id: 1 }) },
+    lead: {
+      create: async ({ data }) => {
+        createdLead = data;
+        return { id: 7, ...data };
+      },
+    },
+  });
+  const response = await request(app).post('/api/leads')
+    .send({ auditId: 1, name: 'Test Lead', email: 'lead@example.test' });
+
+  expect(response.status).toBe(201);
+  expect(createdLead.emailConsent).toBe(false);
+  expect(createdLead.emailConsentAt).toBeNull();
+});
+
+test('records email consent only after an authorized explicit opt-in', async () => {
+  vi.stubEnv('EMAIL_ADMIN_TOKEN', 'synthetic-email-administrator-token-long-enough');
+  let createdLead;
+  const app = createApp({
+    audit: { findUnique: async () => ({ id: 1 }) },
+    lead: {
+      create: async ({ data }) => {
+        createdLead = data;
+        return { id: 8, ...data };
+      },
+    },
+  });
+  const response = await request(app).post('/api/leads')
+    .set('Authorization', 'Bearer synthetic-email-administrator-token-long-enough')
+    .send({ auditId: 1, name: 'Consented Lead', email: 'lead@example.test', emailConsent: true });
+
+  expect(response.status).toBe(201);
+  expect(createdLead.emailConsent).toBe(true);
+  expect(createdLead.emailConsentAt).toBeInstanceOf(Date);
 });
 
 test('webhook checks signature and amount, ignores duplicates and downgrades', async () => {

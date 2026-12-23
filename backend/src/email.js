@@ -22,7 +22,7 @@ const leadMessageSchema = z.object({
 });
 const contactSchema = z.object({
   email: z.string().trim().email().max(254),
-  emailOptIn: z.boolean(),
+  emailConsent: z.boolean(),
 });
 
 function constantTimeEqual(left, right) {
@@ -65,10 +65,22 @@ function validateLeadConsent(lead) {
   return Boolean(
     lead
     && lead.email
-    && lead.emailOptIn === true
-    && lead.emailConsentTimestamp
+    && lead.emailConsent === true
+    && lead.emailConsentAt
     && !lead.emailOptOutAt,
   );
+}
+
+function assertLeadCanReceiveFollowUp(lead) {
+  if (!lead?.email) {
+    throw new FetchError('The selected lead has no saved email address. Add one before sending a follow-up.', 400);
+  }
+  if (lead.emailOptOutAt) {
+    throw new FetchError('The selected lead has opted out of email follow-ups. Record explicit consent again before sending.', 403);
+  }
+  if (lead.emailConsent !== true || !lead.emailConsentAt) {
+    throw new FetchError('The selected lead has not explicitly consented to email follow-ups.', 403);
+  }
 }
 
 function validUnsubscribeSignature(leadId, token) {
@@ -143,10 +155,10 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
     }
     const lead = await db.lead.findUnique({ where: { id: leadId } });
     if (!lead) throw new FetchError('Lead not found', 404);
-    if (lead.emailOptIn) {
+    if (lead.emailConsent) {
       await db.lead.update({
         where: { id: leadId },
-        data: { emailOptIn: false, emailOptOutAt: new Date() },
+        data: { emailConsent: false, emailOptOutAt: new Date() },
       });
     }
     res.type('text').send('Your email follow-up preference has been updated. You can close this page.');
@@ -174,8 +186,8 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
         auditId: true,
         name: true,
         email: true,
-        emailOptIn: true,
-        emailConsentTimestamp: true,
+        emailConsent: true,
+        emailConsentAt: true,
         emailOptOutAt: true,
         createdAt: true,
       },
@@ -190,32 +202,48 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
     const lead = await db.lead.findUnique({ where: { id: leadId } });
     if (!lead) throw new FetchError('Lead not found', 404);
     const emailChanged = lead.email?.toLowerCase() !== parsed.data.email.toLowerCase();
-    const data = parsed.data.emailOptIn
-      ? { email: parsed.data.email, emailOptIn: true, emailConsentTimestamp: new Date(), emailOptOutAt: null }
+    const data = parsed.data.emailConsent
+      ? { email: parsed.data.email, emailConsent: true, emailConsentAt: new Date(), emailOptOutAt: null }
       : {
         email: parsed.data.email,
-        emailOptIn: false,
-        ...(emailChanged ? { emailConsentTimestamp: null, emailOptOutAt: null } : {}),
-        ...(!emailChanged && lead.emailOptIn ? { emailOptOutAt: new Date() } : {}),
+        emailConsent: false,
+        ...(emailChanged ? { emailConsentAt: null, emailOptOutAt: null } : {}),
+        ...(!emailChanged && lead.emailConsent ? { emailOptOutAt: new Date() } : {}),
       };
     const updated = await db.lead.update({ where: { id: leadId }, data });
-    return send(res, updated, 200, parsed.data.emailOptIn ? 'Email consent recorded' : 'Email contact updated');
+    return send(res, updated, 200, parsed.data.emailConsent ? 'Email consent recorded' : 'Email contact updated');
   }));
   app.post('/api/email/send', requireAdmin, wrap(async (req, res) => {
-    const parsed = messageSchema.safeParse(req.body);
-    if (!parsed.success) throw new FetchError('Provide a valid recipient, subject, and plain-text message', 400);
-    const data = parsed.data;
-    const [matchedLead] = await db.$queryRaw(Prisma.sql`
-      SELECT "id", "auditId", "name", "email", "emailOptIn", "emailConsentTimestamp", "emailOptOutAt"
-      FROM "Lead"
-      WHERE lower("email") = lower(${data.to})
-      LIMIT 1
-    `);
-    if (matchedLead && (!validateLeadConsent(matchedLead) || (data.leadId && data.leadId !== matchedLead.id))) {
-      throw new FetchError('Lead email follow-up requires the matching address and current explicit consent', 403);
+    if (typeof req.body?.to !== 'string' || !req.body.to.trim()) {
+      throw new FetchError('Recipient email address is required', 400);
     }
-    if (data.leadId && !matchedLead) {
-      throw new FetchError('Lead email address could not be matched to the selected lead', 403);
+    const parsed = messageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const invalidRecipient = parsed.error.issues.some((issue) => issue.path[0] === 'to');
+      throw new FetchError(invalidRecipient
+        ? 'Recipient email address is invalid'
+        : 'A subject and plain-text message are required', 400);
+    }
+    const data = parsed.data;
+    let matchedLead = null;
+    if (data.leadId) {
+      matchedLead = await db.lead.findUnique({ where: { id: data.leadId } });
+      if (!matchedLead) throw new FetchError('Selected lead was not found', 404);
+      if (!matchedLead.email) {
+        throw new FetchError('The selected lead has no saved email address. Add one before sending a follow-up.', 400);
+      }
+      if (matchedLead.email.toLowerCase() !== data.to.toLowerCase()) {
+        throw new FetchError("Recipient email must match the selected lead's saved email address", 400);
+      }
+      assertLeadCanReceiveFollowUp(matchedLead);
+    } else {
+      [matchedLead] = await db.$queryRaw(Prisma.sql`
+        SELECT "id", "auditId", "name", "email", "emailConsent", "emailConsentAt", "emailOptOutAt"
+        FROM "Lead"
+        WHERE lower("email") = lower(${data.to})
+        LIMIT 1
+      `);
+      if (matchedLead) assertLeadCanReceiveFollowUp(matchedLead);
     }
     let messageContent = data;
     if (matchedLead) {
@@ -226,6 +254,7 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
     const result = await storeAndSend(db, sendMail, {
       ...data,
       ...messageContent,
+      to: matchedLead?.email ?? data.to,
       leadId: matchedLead?.id ?? data.leadId,
       auditId: matchedLead?.auditId ?? data.auditId,
       sender: config().fromAddress || '',
@@ -239,7 +268,7 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
     if (!parsed.success) throw new FetchError(parsed.error.issues[0]?.message || 'Invalid email request', 400);
     const lead = await db.lead.findUnique({ where: { id: leadId }, include: { audit: true } });
     if (!lead) throw new FetchError('Lead not found', 404);
-    if (!validateLeadConsent(lead)) throw new FetchError('Lead does not have current, explicit email consent', 403);
+    assertLeadCanReceiveFollowUp(lead);
     const unsubscribeUrl = createUnsubscribeUrl(lead.id);
     if (!unsubscribeUrl) throw new FetchError('Configure EMAIL_UNSUBSCRIBE_SECRET and BACKEND_URL before sending consent-based email', 503);
     const content = renderEmailTemplate(parsed.data.template, {
@@ -261,11 +290,11 @@ export function addEmailRoutes(app, db, { send, wrap }, service = {}, authOption
     const leadId = Number(req.params.leadId);
     if (!Number.isSafeInteger(leadId) || leadId < 1) throw new FetchError('Invalid lead id', 400);
     const result = await db.lead.updateMany({
-      where: { id: leadId, emailOptIn: true },
-      data: { emailOptIn: false, emailOptOutAt: new Date() },
+      where: { id: leadId, emailConsent: true },
+      data: { emailConsent: false, emailOptOutAt: new Date() },
     });
     if (!result.count) throw new FetchError('Lead was not found or has already opted out', 404);
-    return send(res, { leadId, emailOptIn: false }, 200, 'Email opt-out recorded');
+    return send(res, { leadId, emailConsent: false }, 200, 'Email opt-out recorded');
   }));
   app.get('/api/email/messages', requireAdmin, wrap(async (req, res) => {
     const page = Math.max(1, Number(req.query.page) || 1);

@@ -9,14 +9,16 @@ async function createOrUpdateAudit(where, data) {
 }
 
 async function createOrUpdateLead(auditId) {
-  const existing = await db.lead.findFirst({ where: { auditId, name: 'Fictional Opted-In Lead' } });
+  const existing = await db.lead.findFirst({
+    where: { auditId, name: { in: ['Fictional Opted-In Lead', 'Fictional Email Lead'] } },
+  });
   const data = {
     auditId,
-    name: 'Fictional Opted-In Lead',
+    name: 'Fictional Email Lead',
     phoneNumber: '+10000000000',
     email: 'fictional-lead@example.test',
-    emailOptIn: true,
-    emailConsentTimestamp: new Date(),
+    emailConsent: false,
+    emailConsentAt: null,
   };
   if (existing) return db.lead.update({ where: { id: existing.id }, data });
   return db.lead.create({ data });

@@ -8,7 +8,7 @@ Application A prototype for the full-stack practical test. It provides server-si
 
 - Server-side HTTP(S) metadata inspection with final URL, response status, page title, description, canonical URL, first H1, and Open Graph fields.
 - Audit history/detail, durable SQLite records, seed data, and lead management.
-- Email opt-in, consent timestamps, opt-out, SMTP message history, and allowlisted email templates.
+- Explicit email consent (`emailConsent` and `emailConsentAt`), opt-out, SMTP message history, and allowlisted email templates.
 - Fixed-price 10.00 QAR Extended Audit orders with simulated payment mode by default and a SkipCash sandbox integration path.
 - Payment webhook signature verification and guarded payment-state transitions.
 - Activity history and editable LinkedIn/email drafts.
@@ -62,7 +62,7 @@ Open <http://localhost:5173>. Vite proxies `/api` requests to the local backend 
 `npm run seed` creates or updates:
 
 - A completed `https://example.com` audit and a failed `.invalid` audit.
-- Fictional opted-in and no-consent leads.
+- Fictional leads with no email consent; explicitly record consent in Leads before sending a follow-up.
 - One pending and one failed simulated 10.00 QAR payment.
 
 The seeded addresses use the reserved `.test` domain. Do not use seed data as real customer data.

@@ -18,6 +18,7 @@ export default function Orders() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -38,6 +39,7 @@ export default function Orders() {
     setBusy(true);
     try {
       await api('/orders', { auditId: Number(auditId), leadId: leadId ? Number(leadId) : null });
+      setOrderSubmitted(true);
       setNotice('Order created. Continue to payment from the order list.');
       await load();
     } catch (e) { setError(e.message); }
@@ -112,22 +114,22 @@ export default function Orders() {
         </div>
         <form className="purchase-form" onSubmit={createOrder}>
           <label>Related website audit
-            <select required value={auditId} onChange={(event) => { setAuditId(event.target.value); setLeadId(''); }}>
+            <select required value={auditId} onChange={(event) => { setAuditId(event.target.value); setLeadId(''); setOrderSubmitted(false); }}>
               <option value="">Select an audit</option>{audits.map((audit) => <option key={audit.id} value={audit.id}>{audit.websiteUrl}</option>)}
             </select>
           </label>
           <label>Lead (optional)
-            <select value={leadId} onChange={(event) => setLeadId(event.target.value)}>
+            <select value={leadId} onChange={(event) => { setLeadId(event.target.value); setOrderSubmitted(false); }}>
               <option value="">No lead selected</option>{availableLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name}</option>)}
             </select>
           </label>
           <div className="purchase-fields">
-            <label>First name<input required maxLength="60" value={customer.firstName} onChange={(event) => setCustomer({ ...customer, firstName: event.target.value })} /></label>
-            <label>Last name<input required maxLength="60" value={customer.lastName} onChange={(event) => setCustomer({ ...customer, lastName: event.target.value })} /></label>
-            <label>Email<input required type="email" maxLength="255" value={customer.email} onChange={(event) => setCustomer({ ...customer, email: event.target.value })} /></label>
-            <label>Phone number<input required pattern="\+[1-9][0-9]{7,14}" placeholder="+97455123456" value={customer.phoneNumber} onChange={(event) => setCustomer({ ...customer, phoneNumber: event.target.value })} /></label>
+            <label>First name<input required maxLength="60" value={customer.firstName} onChange={(event) => { setCustomer({ ...customer, firstName: event.target.value }); setOrderSubmitted(false); }} /></label>
+            <label>Last name<input required maxLength="60" value={customer.lastName} onChange={(event) => { setCustomer({ ...customer, lastName: event.target.value }); setOrderSubmitted(false); }} /></label>
+            <label>Email<input required type="email" maxLength="255" value={customer.email} onChange={(event) => { setCustomer({ ...customer, email: event.target.value }); setOrderSubmitted(false); }} /></label>
+            <label>Phone number<input required pattern="\+[1-9][0-9]{7,14}" placeholder="+97455123456" value={customer.phoneNumber} onChange={(event) => { setCustomer({ ...customer, phoneNumber: event.target.value }); setOrderSubmitted(false); }} /></label>
           </div>
-          <button disabled={busy || audits.length === 0}>{busy ? 'Creating…' : 'Create order'}</button>
+          <button disabled={busy || audits.length === 0 || orderSubmitted}>{busy ? 'Creating…' : 'Create order'}</button>
         </form>
       </section>
 

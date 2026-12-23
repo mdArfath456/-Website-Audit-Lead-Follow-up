@@ -47,7 +47,7 @@ npm test
 npm run dev
 ```
 
-Run the frontend separately with `cd frontend; npm ci; npm run dev`, then open `http://localhost:5173`. `npm run dev` starts the backend in local-only email-admin mode: it binds to `127.0.0.1` and permits email management requests only from loopback clients and local HTTP origins, so the browser needs no token. `npm start` does not enable this mode and continues to require `EMAIL_ADMIN_TOKEN`. Never expose the local development server publicly. Use **Test connection** to verify SMTP authentication; this sends no email.
+Run the frontend separately with `cd frontend; npm ci; npm run dev`, then open `http://localhost:5173`. Either `npm run dev` or `nodemon server.js` from the backend folder starts the backend in local-only email-admin mode: it binds to `127.0.0.1` and permits email management requests only from loopback clients and local HTTP origins, so the browser needs no token. The `server.js` entrypoint loads `backend/.env`; it refuses local-only access when `NODE_ENV=production`. `npm start` does not enable this mode and continues to require `EMAIL_ADMIN_TOKEN`. Never expose the local development server publicly. Use **Test connection** to verify SMTP authentication; this sends no email.
 
 To deliberately send a test message outside the application, specify an approved test recipient:
 
@@ -66,19 +66,19 @@ Management routes require:
 Authorization: Bearer <EMAIL_ADMIN_TOKEN>
 ```
 
-`POST /api/leads` also requires this authorization when `emailOptIn` is `true`. Existing unauthenticated lead listing/detail endpoints mask email addresses; full contact details are available through `GET /api/email/leads`.
+`POST /api/leads` also requires this authorization when `emailConsent` is `true`. Existing unauthenticated lead listing/detail endpoints mask email addresses; full contact details and the `emailConsent` / `emailConsentAt` fields are available through `GET /api/email/leads`.
 
 - `GET /api/email/settings` — sanitized SMTP configuration and unsubscribe readiness.
 - `POST /api/email/test-connection` — verify SMTP connection and credentials.
 - `POST /api/email/send` — send a manual message with `to`, `subject`, and `text`; optional `html`, `leadId`, and `auditId` are supported.
-- `POST /api/email/lead/:leadId/send` — send an allowlisted `lead-follow-up`, `audit-completed`, or `welcome` template to a lead with a valid email address and current explicit email consent.
+- `POST /api/email/lead/:leadId/send` — send an allowlisted `lead-follow-up`, `audit-completed`, or `welcome` template to the email address saved on a lead with current explicit email consent.
 - `GET /api/email/leads` — list lead contact details and consent for the authenticated management UI.
 - `POST /api/email/lead/:leadId/contact` — update an existing lead's email address and record an explicit consent choice.
 - `POST /api/email/lead/:leadId/opt-out` — record an administrator-confirmed opt-out.
 - `GET /api/email/messages` and `GET /api/email/messages/:id` — review persisted submissions and errors.
 - `GET /api/email/unsubscribe?leadId=...&token=...` — verify the signed unsubscribe link and record opt-out.
 
-The lead template endpoint requires `BACKEND_URL` and a 32-character-or-longer `EMAIL_UNSUBSCRIBE_SECRET` so that consent-based outreach includes a verifiable opt-out link. Existing WhatsApp consent is not email consent. The email opt-in timestamp is recorded separately, and opted-out leads cannot receive template follow-ups.
+The lead template endpoint requires `BACKEND_URL` and a 32-character-or-longer `EMAIL_UNSUBSCRIBE_SECRET` so that consent-based outreach includes a verifiable opt-out link. Existing WhatsApp consent is not email consent. `emailConsent` defaults to `false`; `emailConsentAt` is set only when explicit email consent is recorded. Changing a lead's email address clears consent unless the checkbox is explicitly selected again, and opted-out leads cannot receive follow-ups.
 
 ## Message status and delivery
 
@@ -88,4 +88,4 @@ Email management and send endpoints are not rate limited. The public unsubscribe
 
 ## Database migration and retained history
 
-`npx prisma migrate deploy` creates email-message storage, email consent fields, and a separate archive for existing WhatsApp messages, webhook events, and consent records. It preserves those rows and does not treat legacy WhatsApp opt-in as email opt-in. Applied historical migration files remain unchanged.
+`npx prisma migrate deploy` creates email-message storage, email consent fields, and a separate archive for existing WhatsApp messages, webhook events, and consent records. The email consent field rename migration preserves existing email consent values and does not convert legacy WhatsApp opt-in into email consent. Applied historical migration files remain unchanged.
