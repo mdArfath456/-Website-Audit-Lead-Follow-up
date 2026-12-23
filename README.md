@@ -90,6 +90,10 @@ Set `NODE_ENV=production`, `FRONTEND_URL` to the deployed frontend's exact HTTPS
 
 Configure `EMAIL_ADMIN_TOKEN` and `EMAIL_UNSUBSCRIBE_SECRET` as separate random secrets of at least 32 characters. SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`) are needed only to send email. For real payments, configure the appropriate SkipCash environment and its server-side credentials; simulated mode requires no provider secrets. Never put backend secrets in frontend variables.
 
+## Deploy the frontend to Vercel
+
+Create a Vercel project using `frontend` as the **Root Directory**. Use `npm run build` as the build command and `dist` as the output directory. Set `VITE_API_BASE_URL` to the Render backend origin (for example, `https://your-render-backend.onrender.com`, without `/api`). This `VITE_` value is public in the browser and must contain only the backend URL, never credentials or secrets. Set the backend's `FRONTEND_URL` to the deployed Vercel origin so its CORS allowlist accepts browser requests. The Vercel rewrite in `frontend/vercel.json` sends nested client-side routes to `index.html`.
+
 ## Configuration and security
 
 - Start from [`backend/.env.example`](backend/.env.example). Keep real credentials only in the ignored `backend/.env`.
