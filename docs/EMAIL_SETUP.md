@@ -33,6 +33,8 @@ $rng.GetBytes($bytes)
 $rng.Dispose()
 ```
 
+In production, add `EMAIL_ADMIN_TOKEN` as a secret in the backend host's environment, redeploy, then enter the same value in the app's **Admin access** panel on Leads, Emails, or an audit detail page. The app verifies it against the backend and keeps it only in the current browser tab's session storage. Do not add this token to Vercel variables or any `VITE_*` setting.
+
 The API only reports sanitized SMTP settings and a masked account address. It never returns the password or either application secret.
 
 ## Run and test

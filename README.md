@@ -92,6 +92,8 @@ Set `NODE_ENV=production`, `FRONTEND_URL=https://website-audit-lead-follow-up.ve
 
 Configure `EMAIL_ADMIN_TOKEN` and `EMAIL_UNSUBSCRIBE_SECRET` as separate random secrets of at least 32 characters. SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`) are needed only to send email. For real payments, configure the appropriate SkipCash environment and its server-side credentials; simulated mode requires no provider secrets. Never put backend secrets in frontend variables.
 
+Production lead-management and email actions require the backend `EMAIL_ADMIN_TOKEN`. After setting it in Render and redeploying, enter the same value in the app's **Admin access** panel; it is held only in that browser tab's session storage.
+
 ## Deploy the frontend to Vercel
 
 Create a Vercel project using `frontend` as the **Root Directory**. Use `npm run build` as the build command and `dist` as the output directory. Set `VITE_API_BASE_URL` to the Render backend origin (for example, `https://your-render-backend.onrender.com`, without `/api`). This `VITE_` value is public in the browser and must contain only the backend URL, never credentials or secrets. Set the backend's `FRONTEND_URL` to the deployed Vercel origin so its CORS allowlist accepts browser requests. The Vercel rewrite in `frontend/vercel.json` sends nested client-side routes to `index.html`.

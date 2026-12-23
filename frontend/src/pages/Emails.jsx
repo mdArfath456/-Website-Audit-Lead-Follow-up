@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Mail, RefreshCw, Send } from 'lucide-react';
+import AdminAccess from '../components/AdminAccess.jsx';
 import DataTable from '../components/DataTable.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
@@ -12,7 +13,7 @@ const PAGE_SIZE = 20;
 
 export default function Emails() {
   const { id } = useParams();
-  const adminToken = sessionStorage.getItem('emailAdminToken') || '';
+  const [adminToken, setAdminToken] = useState('');
   const [localOnlyAdmin, setLocalOnlyAdmin] = useState(false);
   const [leads, setLeads] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -145,6 +146,7 @@ export default function Emails() {
     <div className="page-stack">
       <ErrorMessage>{error}</ErrorMessage>
       {notice && <div className="notice-message"><CheckCircle2 size={17} />{notice}</div>}
+      {!localOnlyAdmin && <AdminAccess connected={Boolean(adminToken)} onAccessChange={setAdminToken} />}
       <section className="panel">
         <div className="panel-heading">
           <div><h2><Mail size={19} /> SMTP connection</h2></div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Send, UserPlus } from 'lucide-react';
+import AdminAccess from '../components/AdminAccess.jsx';
 import DataTable from '../components/DataTable.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
@@ -13,7 +14,7 @@ export default function Leads() {
   const [leads, setLeads] = useState([]);
   const [audits, setAudits] = useState([]);
   const [form, setForm] = useState({ auditId: '', name: '', phoneNumber: '', email: '', emailConsent: false });
-  const adminToken = sessionStorage.getItem('emailAdminToken') || '';
+  const [adminToken, setAdminToken] = useState('');
   const [localOnlyAdmin, setLocalOnlyAdmin] = useState(false);
   const [editingLeadId, setEditingLeadId] = useState('');
   const [contactForm, setContactForm] = useState({ email: '', emailConsent: false });
@@ -109,7 +110,7 @@ export default function Leads() {
     <div className="page-stack">
       <ErrorMessage>{error}</ErrorMessage>
       {notice && <div className="notice-message"><Mail size={17} />{notice}</div>}
-      {!hasAdminAccess && <p className="muted">Management controls are unavailable in this browser session.</p>}
+      {!localOnlyAdmin && <AdminAccess connected={Boolean(adminToken)} onAccessChange={setAdminToken} />}
       {editingLeadId && (
         <section className="panel">
           <div className="panel-heading"><div><h2>Update lead email and consent</h2><p>Changing an email address clears consent for the previous address.</p></div></div>

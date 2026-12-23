@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, apiGet } from '../services/api.js';
+import AdminAccess from '../components/AdminAccess.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 import { ArrowLeft, Mail, ShoppingBag } from 'lucide-react';
@@ -9,7 +10,7 @@ const FIELDS = { finalUrl: 'Final URL', httpStatus: 'HTTP status', pageTitle: 'P
 
 export default function AuditDetail() {
   const { id } = useParams();
-  const adminToken = sessionStorage.getItem('emailAdminToken') || '';
+  const [adminToken, setAdminToken] = useState('');
   const [localOnlyAdmin, setLocalOnlyAdmin] = useState(false);
   const [audit, setAudit] = useState(null);
   const [service, setService] = useState({ name: 'Extended Website Audit', amount: 1000, currency: 'QAR' });
@@ -52,6 +53,7 @@ export default function AuditDetail() {
   return (
     <div className="page-stack">
       <Link to="/history" className="icon-link"><ArrowLeft size={15} /> Back to audit history</Link>
+      {!localOnlyAdmin && <AdminAccess connected={Boolean(adminToken)} onAccessChange={setAdminToken} />}
       <section className="audit-report card">
         <div className="panel-heading">
           <div><h2>{audit.websiteUrl}</h2><p>Submitted {new Date(audit.createdAt).toLocaleString()}</p></div>
@@ -76,7 +78,7 @@ export default function AuditDetail() {
         <input required={form.emailConsent} type="email" placeholder="Email address" value={form.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setLeadSubmitted(false); }} />
         <input placeholder="Phone number (optional)" value={form.phoneNumber} onChange={(e) => { setForm({ ...form, phoneNumber: e.target.value }); setLeadSubmitted(false); }} />
         <label className="consent-label"><input type="checkbox" checked={form.emailConsent} onChange={(e) => { setForm({ ...form, emailConsent: e.target.checked }); setLeadSubmitted(false); }} /> Explicitly consents to email follow-ups</label>
-        {!hasAdminAccess && <p className="form-hint">Lead management controls are unavailable in this browser session.</p>}
+        {!hasAdminAccess && <p className="form-hint">Connect admin access above to enable lead management.</p>}
         <button disabled={busy || !hasAdminAccess || leadSubmitted}>{busy ? 'Saving…' : 'Save lead'}</button>
       </form>
       <div className="card">
