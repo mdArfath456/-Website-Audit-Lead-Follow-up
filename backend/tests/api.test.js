@@ -21,7 +21,10 @@ function fakeDb() {
   return { db, payment };
 }
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 test('health endpoint is public and returns the deployment health response', async () => {
   const response = await request(createApp({})).get('/health');
@@ -31,16 +34,16 @@ test('health endpoint is public and returns the deployment health response', asy
 });
 
 test('CORS allows the configured frontend and development origins without allowing other origins', async () => {
-  vi.stubEnv('FRONTEND_URL', 'https://your-vercel-frontend.vercel.app');
+  vi.stubEnv('FRONTEND_URL', 'https://website-audit-lead-follow-up.vercel.app/');
   const app = createApp({});
   const preflight = (origin) => request(app).options('/api/audits')
     .set('Origin', origin)
     .set('Access-Control-Request-Method', 'GET')
     .set('Access-Control-Request-Headers', 'authorization');
 
-  const productionOrigin = await preflight('https://your-vercel-frontend.vercel.app');
+  const productionOrigin = await preflight('https://website-audit-lead-follow-up.vercel.app');
   expect(productionOrigin.status).toBe(204);
-  expect(productionOrigin.headers['access-control-allow-origin']).toBe('https://your-vercel-frontend.vercel.app');
+  expect(productionOrigin.headers['access-control-allow-origin']).toBe('https://website-audit-lead-follow-up.vercel.app');
   expect(productionOrigin.headers['access-control-allow-headers']).toContain('authorization');
 
   const developmentOrigin = await preflight('http://localhost:5173');
@@ -48,6 +51,25 @@ test('CORS allows the configured frontend and development origins without allowi
 
   const untrustedOrigin = await preflight('https://untrusted.example');
   expect(untrustedOrigin.headers['access-control-allow-origin']).toBeUndefined();
+});
+
+test('database schema errors are logged, return a safe service error, and retain allowed CORS headers', async () => {
+  vi.stubEnv('FRONTEND_URL', 'https://website-audit-lead-follow-up.vercel.app');
+  const error = Object.assign(new Error('The table `main.Audit` does not exist'), { code: 'P2021' });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const response = await request(createApp({
+    audit: { findMany: async () => { throw error; } },
+  })).get('/api/audits').set('Origin', 'https://website-audit-lead-follow-up.vercel.app');
+
+  expect(response.status).toBe(503);
+  expect(response.body).toEqual({ success: false, message: 'Database unavailable or schema is not up to date' });
+  expect(response.text).not.toContain('main.Audit');
+  expect(response.headers['access-control-allow-origin']).toBe('https://website-audit-lead-follow-up.vercel.app');
+  expect(log).toHaveBeenCalledWith('Request failed', expect.objectContaining({
+    path: '/api/audits',
+    errorCode: 'P2021',
+    errorMessage: error.message,
+  }));
 });
 
 test('existing audit list route remains available', async () => {
@@ -58,6 +80,25 @@ test('existing audit list route remains available', async () => {
 
   expect(response.status).toBe(200);
   expect(response.body.data).toEqual(audits);
+});
+
+test('audit, order, activity, and lead list endpoints return successfully', async () => {
+  vi.stubEnv('FRONTEND_URL', 'https://website-audit-lead-follow-up.vercel.app');
+  const emptyList = async () => [];
+  const app = createApp({
+    audit: { findMany: emptyList },
+    lead: { findMany: emptyList },
+    emailMessage: { findMany: emptyList },
+    order: { findMany: emptyList },
+    payment: { findMany: emptyList },
+  });
+
+  for (const path of ['/api/audits', '/api/orders', '/api/activity', '/api/leads']) {
+    const response = await request(app).get(path).set('Origin', 'https://website-audit-lead-follow-up.vercel.app');
+    expect(response.status, path).toBe(200);
+    expect(response.headers['access-control-allow-origin'], path).toBe('https://website-audit-lead-follow-up.vercel.app');
+    expect(response.body.data, path).toEqual([]);
+  }
 });
 
 test('retrieves lead detail and masks the phone number', async () => {

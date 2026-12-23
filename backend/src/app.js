@@ -22,15 +22,42 @@ const publicLead = (lead) => ({
 
 export function createApp(db, options = {}) {
 const app = express();
+const normalizeOrigin = (origin) => {
+  try {
+    const url = new URL(origin);
+    return ['http:', 'https:'].includes(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+};
+const configuredOrigins = String(process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((origin) => normalizeOrigin(origin.trim()))
+  .filter(Boolean);
 const allowedOrigins = new Set([
-  process.env.FRONTEND_URL || 'http://localhost:5173',
+  ...configuredOrigins,
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+]);
+const corsOptions = {
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(normalizeOrigin(origin))),
+};
+const databaseUnavailableCodes = new Set([
+  'P1000',
+  'P1001',
+  'P1002',
+  'P1003',
+  'P1008',
+  'P1010',
+  'P1011',
+  'P1017',
+  'P2021',
+  'P2022',
 ]);
 const send = (res, data, status = 200, message = 'OK') => res.status(status).json({ success: true, message, data });
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
-app.use(helmet(), cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
+app.use(helmet(), cors(corsOptions));
 app.use(express.json({ limit: '64kb' }));
 
 app.get('/health', (_req, res) => {
@@ -132,9 +159,24 @@ app.get('/api/leads/:id', wrap(async (req, res) => {
 addPaymentRoutes(app, db, { send, wrap });
 
 app.use((_req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
-app.use((error, _req, res, _next) => {
-  const status = error.status || 500;
-  res.status(status).json({ success: false, message: status === 500 ? 'Something went wrong' : error.message });
+app.use((error, req, res, _next) => {
+  const databaseUnavailable = databaseUnavailableCodes.has(error.code);
+  const status = error.status || (databaseUnavailable ? 503 : 500);
+  if (status >= 500) {
+    console.error('Request failed', {
+      method: req.method,
+      path: req.path,
+      status,
+      errorName: error.name,
+      errorCode: error.code,
+      errorMessage: error.message,
+      stack: error.stack,
+    });
+  }
+  const message = databaseUnavailable
+    ? 'Database unavailable or schema is not up to date'
+    : status === 500 ? 'Something went wrong' : error.message;
+  res.status(status).json({ success: false, message });
 });
 return app;
 }

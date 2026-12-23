@@ -3,6 +3,10 @@ import { createApp } from './app.js';
 import { validateSkipCashEnvironment } from './services/skipcash.service.js';
 const PORT = process.env.PORT || 3000;
 const localEmailAdmin = process.argv.includes('--local-email-admin');
+if (!String(process.env.DATABASE_URL || '').trim().startsWith('file:')) {
+  console.error('DATABASE_URL must be configured as a SQLite file URL.');
+  process.exit(1);
+}
 if (localEmailAdmin && process.env.NODE_ENV === 'production') {
   console.error('Refusing to enable local-only email administration in production.');
   process.exit(1);
